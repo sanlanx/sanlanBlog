@@ -6,7 +6,8 @@
     "dev": "node scripts/dev-server.mjs",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "deploy": "next build && gh-pages -d out"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.7",

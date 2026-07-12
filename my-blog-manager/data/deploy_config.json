@@ -2,6 +2,6 @@
   "blogPath": "/home/sanlan/projects/sanlanBlog/XHBlogs",
   "staticRepoUrl": "",
   "staticBranch": "gh-pages",
-  "sourceRepoUrl": "",
+  "sourceRepoUrl": "git@github.com:sanlanx/sanlanBlog.git",
   "sourceBranch": "main"
 }
