@@ -13,6 +13,17 @@ PROJECT_ROOT = os.path.abspath(os.path.join(CURRENT_API_DIR, "..", ".."))
 CONFIG_FILE = os.path.join(PROJECT_ROOT, "data", "deploy_config.json")
 
 
+def resolve_source_git_root(blog_path: str) -> str:
+    """Prefer the parent repo when the blog app is inside a monorepo."""
+    current = os.path.abspath(blog_path)
+    parent = os.path.dirname(current)
+
+    if os.path.isdir(os.path.join(parent, ".git")):
+        return parent
+
+    return current
+
+
 @router.get("/config")
 async def get_deploy_config():
     if os.path.exists(CONFIG_FILE):
@@ -214,7 +225,8 @@ async def sync_source_to_vercel(request: Request):
         if not source_repo:
             return {"success": False, "message": "B 线源码仓库地址为空，无法同步！"}
 
-        os.chdir(blog_path)
+        source_git_root = resolve_source_git_root(blog_path)
+        os.chdir(source_git_root)
 
         # 1. 添加所有代码改动
         subprocess.run(["git", "add", "."], check=True)
@@ -232,7 +244,32 @@ async def sync_source_to_vercel(request: Request):
         custom_env = os.environ.copy()
         custom_env["GIT_SSH_COMMAND"] = f'ssh -i "{priv_key_path}" -o IdentitiesOnly=yes -o StrictHostKeyChecking=no'
 
-        # 3. 推送 (携带我们强行塞进去的钥匙环境变量)
+        # 3. 先同步远端 main，避免 GitHub 拒绝非快进推送
+        fetch_process = subprocess.run(
+            f'git fetch "{source_repo}" {source_branch}',
+            shell=True,
+            capture_output=True,
+            text=True,
+            encoding='utf-8',
+            env=custom_env
+        )
+        if fetch_process.returncode == 0:
+            rebase_process = subprocess.run(
+                "git rebase FETCH_HEAD",
+                shell=True,
+                capture_output=True,
+                text=True,
+                encoding='utf-8',
+                env=custom_env
+            )
+            if rebase_process.returncode != 0:
+                subprocess.run("git rebase --abort", shell=True, capture_output=True)
+                return {
+                    "success": False,
+                    "message": f"源码同步失败：远端有新提交，自动合并时发生冲突。\n请先在源码仓库目录执行 git pull --rebase 后解决冲突。\n\n{rebase_process.stderr}"
+                }
+
+        # 4. 推送 (携带我们强行塞进去的钥匙环境变量)
         push_cmd = f'git push "{source_repo}" HEAD:{source_branch}'
         push_process = subprocess.run(
             push_cmd,
