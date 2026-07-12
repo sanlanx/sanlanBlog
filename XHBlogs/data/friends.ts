@@ -5,7 +5,7 @@ export const friendsData: Friend[] = [
   {
     "id": "friend_1783872345906",
     "name": "ZeroHour",
-    "url": "www.zerohour.fun",
+    "url": "https://www.zerohour.fun/",
     "avatar": "https://avatars.githubusercontent.com/u/61657584?v=4",
     "description": "dj  找不到屎有感觉吗",
     "themeColor": "#e5a50a"

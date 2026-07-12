@@ -21,6 +21,11 @@ const itemVariants = {
   show: { opacity: 1, y: 0, scale: 1, transition: { type: "spring", stiffness: 300, damping: 24 } }
 };
 
+const normalizeExternalUrl = (url: string) => {
+  const trimmedUrl = url.trim();
+  return /^https?:\/\//i.test(trimmedUrl) ? trimmedUrl : `https://${trimmedUrl}`;
+};
+
 export default function FriendsBoard() {
   // 🌟 控制复制按钮的状态
   const [isCopied, setIsCopied] = useState(false);
@@ -61,7 +66,7 @@ export default function FriendsBoard() {
         {friendsData.map((friend) => (
           <motion.div key={friend.id} variants={itemVariants} className="h-full">
             <a
-              href={friend.url}
+              href={normalizeExternalUrl(friend.url)}
               target="_blank"
               rel="noopener noreferrer"
               className="block h-full rounded-2xl md:rounded-3xl bg-white/60 dark:bg-slate-800/50 backdrop-blur-xl border border-white/40 dark:border-white/10 shadow-lg md:shadow-xl overflow-hidden transition-all duration-500 hover:-translate-y-1 md:hover:-translate-y-2 hover:scale-[1.02] group relative p-3 md:p-6"

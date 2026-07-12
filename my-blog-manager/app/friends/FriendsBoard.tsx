@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import BackButton from '../../components/BackButton';
 import { friendsData as initialFriends, Friend } from '../../data/friends';
-import { Plus, Pencil, Trash2, AlertTriangle, Save, Edit3, X, CloudUpload, Sparkles } from 'lucide-react';
+import { Plus, Trash2, AlertTriangle, Save, Edit3, CloudUpload, Sparkles } from 'lucide-react';
 import { useOperations } from '../../context/OperationContext';
 import { useToast } from '../../components/ToastProvider';
 import FloatingImageTool from '../../components/editor/FloatingImageTool';
@@ -21,6 +21,11 @@ const containerVariants = {
 const itemVariants = {
   hidden: { opacity: 0, y: 30, scale: 0.9 },
   show: { opacity: 1, y: 0, scale: 1, transition: { type: "spring", stiffness: 300, damping: 24 } }
+};
+
+const normalizeExternalUrl = (url: string) => {
+  const trimmedUrl = url.trim();
+  return /^https?:\/\//i.test(trimmedUrl) ? trimmedUrl : `https://${trimmedUrl}`;
 };
 
 export default function FriendsBoard() {
@@ -57,19 +62,20 @@ export default function FriendsBoard() {
     const { mode, data } = friendModal;
     if (!data.name || !data.url) { showToast("名称和 URL 不能为空哦", "warning"); return; }
 
+    const normalizedUrl = normalizeExternalUrl(data.url);
     let next;
     if (mode === 'add') {
       const newFriend: Friend = {
         id: `friend_${Date.now()}`,
         name: data.name!,
-        url: data.url!,
+        url: normalizedUrl,
         avatar: data.avatar || 'https://bu.dusays.com/2026/03/24/69c1e38b4c370.jpg',
         description: data.description || '这位朋友很神秘，什么都没写。',
         themeColor: data.themeColor || '#6366f1'
       };
       next = [newFriend, ...editableFriends];
     } else {
-      next = editableFriends.map(f => f.id === data.id ? { ...f, ...data } as Friend : f);
+      next = editableFriends.map(f => f.id === data.id ? { ...f, ...data, url: normalizedUrl } as Friend : f);
     }
     setEditableFriends(next);
     syncToQueue(next);
@@ -103,7 +109,7 @@ export default function FriendsBoard() {
             <motion.div initial={{ scale: 0.9, opacity: 0, y: 20 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.9, opacity: 0 }} className="relative w-full max-w-sm bg-white/80 dark:bg-slate-900/80 backdrop-blur-2xl rounded-[40px] shadow-2xl border border-white/50 p-10 text-center">
               <div className="w-16 h-16 bg-red-500/10 rounded-3xl flex items-center justify-center mx-auto mb-6"><AlertTriangle className="text-red-500" /></div>
               <h3 className="text-xl font-black text-slate-900 dark:text-white mb-2">切断引力？</h3>
-              <p className="text-sm text-slate-500 mb-8">确认从列表中移除 <span className="font-bold text-red-500">"{deleteModal.name}"</span> 吗？</p>
+              <p className="text-sm text-slate-500 mb-8">确认从列表中移除 <span className="font-bold text-red-500">“{deleteModal.name}”</span> 吗？</p>
               <div className="flex gap-3">
                 <button onClick={() => setDeleteModal({ ...deleteModal, isOpen: false })} className="flex-1 py-4 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 rounded-2xl text-xs font-black hover:bg-slate-200 transition-colors">取消</button>
                 <button onClick={confirmDelete} className="flex-1 py-4 bg-red-500 text-white rounded-2xl text-xs font-black shadow-lg hover:bg-red-600 transition-colors">确认移除</button>
@@ -171,7 +177,7 @@ export default function FriendsBoard() {
                <button onClick={() => setDeleteModal({ isOpen: true, id: friend.id, name: friend.name })} className="w-8 h-8 rounded-lg bg-red-500 text-white flex items-center justify-center shadow-lg hover:scale-110 transition-transform"><Trash2 size={14}/></button>
             </div>
 
-            <a href={friend.url} target="_blank" rel="noopener noreferrer" className="block h-full rounded-3xl bg-white/60 dark:bg-slate-800/50 backdrop-blur-xl border border-white/40 dark:border-white/10 shadow-xl overflow-hidden transition-all duration-500 hover:-translate-y-2 hover:scale-[1.02] p-6 relative">
+            <a href={normalizeExternalUrl(friend.url)} target="_blank" rel="noopener noreferrer" className="block h-full rounded-3xl bg-white/60 dark:bg-slate-800/50 backdrop-blur-xl border border-white/40 dark:border-white/10 shadow-xl overflow-hidden transition-all duration-500 hover:-translate-y-2 hover:scale-[1.02] p-6 relative">
               <div className="absolute -bottom-10 -right-10 w-32 h-32 rounded-full blur-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-700" style={{ backgroundColor: friend.themeColor }}></div>
 
               <div className="flex items-center gap-5 relative z-10 mb-4">
