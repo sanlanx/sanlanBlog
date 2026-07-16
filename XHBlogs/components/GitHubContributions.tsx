@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ExternalLink, GitGraph, RefreshCw } from 'lucide-react';
 
 type ContributionDay = {
@@ -64,6 +64,7 @@ export default function GitHubContributions({ profileUrl }: { profileUrl: string
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [requestVersion, setRequestVersion] = useState(0);
+  const heatmapScrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!username) return;
@@ -96,6 +97,17 @@ export default function GitHubContributions({ profileUrl }: { profileUrl: string
   const visibleError = username ? error : '请先在站点设置中填写 GitHub 主页地址';
   const isLoading = Boolean(username) && loading;
 
+  useEffect(() => {
+    if (isLoading || visibleError || weeks.length === 0) return;
+
+    const frame = requestAnimationFrame(() => {
+      const scrollContainer = heatmapScrollRef.current;
+      if (scrollContainer) scrollContainer.scrollLeft = scrollContainer.scrollWidth;
+    });
+
+    return () => cancelAnimationFrame(frame);
+  }, [isLoading, visibleError, weeks]);
+
   const handleRetry = () => {
     setLoading(true);
     setError('');
@@ -112,11 +124,6 @@ export default function GitHubContributions({ profileUrl }: { profileUrl: string
           </h3>
           <div className="mt-1 text-xs md:text-sm text-slate-500 dark:text-slate-400">
             {isLoading ? '正在同步贡献记录...' : visibleError ? '贡献记录暂不可用' : `${data?.total ?? 0} contributions in the last year`}
-            {!isLoading && !visibleError && data && (
-              <span className="block mt-0.5 text-[10px] md:text-xs">
-                @{data.username} · {data.includesPrivate ? '包含私有仓库' : '公开贡献'} · <span className="font-mono">{data.from} - {data.to}</span>
-              </span>
-            )}
           </div>
         </div>
 
@@ -173,7 +180,7 @@ export default function GitHubContributions({ profileUrl }: { profileUrl: string
               </div>
             </div>
 
-            <div className="flex-1 overflow-x-auto pb-4 custom-scrollbar">
+            <div ref={heatmapScrollRef} className="flex-1 overflow-x-auto pb-4 custom-scrollbar">
               <div className="min-w-[700px]">
                 <div className="flex gap-[4px] text-[10px] text-slate-400 mb-1 h-4">
                   {weeks.map((week, index) => {
