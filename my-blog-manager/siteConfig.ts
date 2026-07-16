@@ -71,5 +71,5 @@ export const siteConfig = {
     temperature: 0.85,
   },
   friendLinkApplyFormat: "你的名字：\n你的博客网址：\n你的头像链接：\n来一点点描述：",
-  enableLevelSystem: false,
+  enableLevelSystem: true,
 };
