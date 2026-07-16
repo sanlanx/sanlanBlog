@@ -5,7 +5,6 @@ import yaml
 from fastapi import APIRouter, Request
 from datetime import datetime
 import re
-import markdown  # 确保你已经安装了 markdown 库 (pip install markdown)
 from markdownify import markdownify as md
 
 router = APIRouter()
@@ -21,6 +20,25 @@ def get_manager_drafts_dir() -> str:
     if not os.path.exists(drafts_dir):
         os.makedirs(drafts_dir)
     return drafts_dir
+
+
+def content_to_markdown(content: str) -> str:
+    """Return Markdown as-is, while converting old rich-text HTML drafts."""
+    if not content:
+        return ""
+
+    html_pattern = re.compile(
+        r"</?(p|h[1-6]|ul|ol|li|blockquote|pre|code|img|br|strong|em|a|span|div)\b",
+        re.IGNORECASE,
+    )
+    if not html_pattern.search(content):
+        return content
+
+    raw_html = re.sub(r"<p>&#12288;</p>", "<br><br>", content)
+    raw_html = re.sub(r"<p></p>", "<br><br>", raw_html)
+    markdown_content = md(raw_html, heading_style="ATX", keep=["img", "br"])
+    markdown_content = re.sub(r"<br\s*/?>", "\n\n", markdown_content)
+    return markdown_content.strip()
 
 
 @router.post("/save")
@@ -100,7 +118,9 @@ async def get_draft(request: Request):
     file_path = os.path.join(drafts_dir, f"{raw_id}.json")
     if os.path.exists(file_path):
         with open(file_path, "r", encoding="utf-8") as f:
-            return {"success": True, "draft": json.load(f)}
+            draft_data = json.load(f)
+            draft_data["content"] = content_to_markdown(draft_data.get("content", ""))
+            return {"success": True, "draft": draft_data}
 
     # 2. 如果没有草稿，从物理 MD 文件读取并解析
     target_md = None
@@ -137,14 +157,11 @@ async def get_draft(request: Request):
                     except:
                         pass
 
-            # 🌟 将 Markdown 转换为编辑器认识的 HTML
-            html_content = markdown.markdown(md_body, extensions=['fenced_code', 'tables', 'nl2br'])
-
             draft_data = {
                 "id": raw_id,
                 "type": doc_type,
                 "title": title or ("关于我" if doc_type == "about" else ""),
-                "content": html_content,
+                "content": md_body,
                 "tags": tags,
                 "cover": cover,
                 "description": description,
@@ -201,7 +218,7 @@ async def sync_local_operations(request: Request):
 
     for op in operations:
         if op.get("type") == "publish_article":
-            data = op.get("value", {})
+            data = op.get("value") or op.get("payload") or {}
             doc_type = data.get("type", "post")
             doc_id = data.get("id", "")
 
@@ -209,24 +226,7 @@ async def sync_local_operations(request: Request):
             if not final_id or final_id == 'new':
                 final_id = f"{doc_type}_{int(time.time())}"
 
-            # ==========================================
-            # 🌟 核心防吞空行逻辑：在给 markdownify 之前拦截处理 HTML
-            # ==========================================
-            raw_html = data.get("content", "")
-
-            # 1. 拦截前端发来的带有全角空格的空段落，或者原生空段落
-            # 我们直接把它们替换成带有 HTML 换行符的强硬结构
-            raw_html = re.sub(r'<p>&#12288;<\/p>', '<br><br>', raw_html)
-            raw_html = re.sub(r'<p><\/p>', '<br><br>', raw_html)
-
-            # 2. 调用 markdownify 进行基础转换，保留 img
-            # 强制让它保留 br 标签！
-            md_content = md(raw_html, heading_style="ATX", keep=['img', 'br'])
-
-            # 3. 转换完毕后，markdownify 可能会把 <br> 留下来，
-            # 为了在 MD 中形成真实的空行，我们把保留下来的 <br> 或者 <br/> 全部替换为纯粹的 \n\n
-            md_content = re.sub(r'<br\s*\/?>', '\n\n', md_content)
-            # ==========================================
+            md_content = content_to_markdown(data.get("content", "")).replace("\r\n", "\n").strip()
 
             # 🌟 处理日期与精确时间
             input_date = str(data.get("date", "")).strip()

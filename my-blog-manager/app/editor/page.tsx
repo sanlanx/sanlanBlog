@@ -19,7 +19,10 @@ function EditorContent() {
   const { showToast } = useToast();
   const { addOperation } = useOperations();
 
-  const [docType, setDocType] = useState<string>(searchParams.get('type') || 'post');
+  const initialType = searchParams.get('type');
+  const [docType, setDocType] = useState<'post' | 'chatter' | 'about'>(
+    initialType === 'chatter' || initialType === 'about' ? initialType : 'post'
+  );
   const [currentDocId, setCurrentDocId] = useState(
     searchParams.get('type') === 'about' ? 'about' : (searchParams.get('id') || 'new')
   );
@@ -80,7 +83,9 @@ function EditorContent() {
 
           const data = await res.json();
           if (data.success) {
-            if (data.draft.type) setDocType(data.draft.type);
+            if (data.draft.type === 'post' || data.draft.type === 'chatter' || data.draft.type === 'about') {
+              setDocType(data.draft.type);
+            }
             setDate(data.draft.date || '');
             setTitle(data.draft.type === 'about' ? '关于我' : (data.draft.title || ''));
             setTags(data.draft.tags || []);
@@ -94,17 +99,17 @@ function EditorContent() {
           } else {
              showToast(data.message || "❌ 未找到草稿或原文件", "error");
           }
-        } catch (e) { showToast("❌ 读取失败", "error"); }
+        } catch { showToast("❌ 读取失败", "error"); }
       };
       loadDraft();
     }
-  }, [currentDocId]);
+  }, [currentDocId, docType, showToast]);
 
   useEffect(() => {
     if (!isLoadingTags) {
       setHasUnsavedChanges(true);
     }
-  }, [title, tags, cover, summary, mood]);
+  }, [title, tags, cover, summary, mood, isLoadingTags]);
 
   useEffect(() => {
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
@@ -125,13 +130,14 @@ function EditorContent() {
     }
   };
 
-  const handleSave = async (isPublish: boolean, shouldExitAfterSave: boolean = false) => {
+  const handleSave = async (isPublish: boolean, shouldExitAfterSave: boolean = false, overrideTags?: string[]) => {
     if (!title.trim() && docType !== 'about') {
       showToast("⚠️ 请填写标题", "warning"); return;
     }
+    const finalTags = overrideTags ?? tags;
     const payload = {
       id: docType === 'about' ? 'about' : (currentDocId === 'new' ? null : currentDocId),
-      type: docType, title, tags, cover, mood, description: summary,
+      type: docType, title, tags: finalTags, cover, mood, description: summary,
       content: editorRef.current?.getContent() || '',
       date: date || new Date().toISOString().split('T')[0],
       published: isPublish
@@ -142,6 +148,8 @@ function EditorContent() {
         id: `publish_${Date.now()}`,
         type: "publish_article",
         label: `发布: ${title || '无标题'}`,
+        description: `发布 ${docType === 'chatter' ? '杂谈' : docType === 'about' ? '关于页' : '文章'}：${title || '无标题'}`,
+        payload,
         value: payload
       });
       setHasUnsavedChanges(false);
@@ -161,13 +169,17 @@ function EditorContent() {
       if (data.success) {
         setLastSaved(new Date().toLocaleTimeString());
         setHasUnsavedChanges(false);
+        if (currentDocId === 'new' && data.id) {
+          setCurrentDocId(data.id);
+          window.history.replaceState(null, '', `/editor?id=${data.id}&type=${docType}`);
+        }
         showToast("💾 草稿已落盘", "success");
         if (shouldExitAfterSave) {
           setExitModalOpen(false);
           router.back();
         }
       }
-    } catch (e) { showToast("❌ 保存失败", "error"); }
+    } catch { showToast("❌ 保存失败", "error"); }
     finally { setIsSaving(false); }
   };
 
@@ -235,9 +247,9 @@ function EditorContent() {
 
           <aside className="w-[360px] shrink-0 bg-white/30 dark:bg-slate-800/40 backdrop-blur-[60px] rounded-[50px] shadow-2xl border border-white/30 dark:border-white/10 flex flex-col overflow-hidden">
             <MetaMatrix
-              type={docType as any} tags={tags} setTags={setTags} cover={cover} setCover={setCover} summary={summary} setSummary={setSummary} mood={mood} setMood={setMood}
+              type={docType} tags={tags} setTags={setTags} cover={cover} setCover={setCover} summary={summary} setSummary={setSummary} mood={mood} setMood={setMood}
               allHistoryPostTags={historyPostTags} allHistoryChatterTags={historyChatterTags} isLoadingTags={isLoadingTags}
-              allHistoryMoods={historyMoods} onSave={(isPublish) => handleSave(isPublish, false)} isSaving={isSaving} lastSaved={lastSaved} onOpenImageTool={() => { setImgToolTarget('cover'); setIsImgToolOpen(true); }}
+              allHistoryMoods={historyMoods} onSave={(isPublish, nextTags) => handleSave(isPublish, false, nextTags)} isSaving={isSaving} lastSaved={lastSaved} onOpenImageTool={() => { setImgToolTarget('cover'); setIsImgToolOpen(true); }}
             />
           </aside>
         </main>

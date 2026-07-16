@@ -1,12 +1,30 @@
 "use client";
 
-import { useState, useMemo, useEffect, useRef } from 'react';
+import { useState, useMemo, useRef } from 'react';
 import { motion, AnimatePresence, LayoutGroup } from 'framer-motion';
-import { MapPin, MessageSquare, Clock, Sparkles, Search, ArrowDownAZ, ArrowUpZA, ChevronLeft, ChevronRight, Ghost, Plus, Image as ImageIcon, X, Send, Link as LinkIcon, Zap, Trash2, AlertTriangle } from 'lucide-react';
+import { MapPin, MessageSquare, Clock, Sparkles, Search, ArrowDownAZ, ArrowUpZA, ChevronLeft, ChevronRight, Ghost, Plus, Image as ImageIcon, X, Send, Link as LinkIcon, Zap, Trash2, AlertTriangle, Pencil } from 'lucide-react';
 import MomentComments from '../../components/MomentComments';
 import { useToast } from '../../components/ToastProvider';
 import { siteConfig } from '../../siteConfig';
 import { useOperations } from '../../context/OperationContext';
+
+type Moment = {
+  id: string;
+  date: string;
+  content: string;
+  location: string;
+  images: string[];
+  isPending?: boolean;
+  opId?: string;
+};
+
+type MomentListProps = {
+  moments: Moment[];
+  authorName: string;
+  avatarUrl: string;
+};
+
+const getErrorMessage = (error: unknown) => error instanceof Error ? error.message : String(error);
 
 function timeAgo(dateStr: string) {
   const date = new Date(dateStr);
@@ -18,7 +36,7 @@ function timeAgo(dateStr: string) {
   return `${date.getFullYear()}.${String(date.getMonth() + 1).padStart(2, '0')}.${String(date.getDate()).padStart(2, '0')}`;
 }
 
-export default function MomentList({ moments, authorName, avatarUrl }: any) {
+export default function MomentList({ moments, authorName, avatarUrl }: MomentListProps) {
   const [openCommentId, setOpenCommentId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [sortOrder, setSortOrder] = useState<'desc' | 'asc'>('desc');
@@ -29,6 +47,7 @@ export default function MomentList({ moments, authorName, avatarUrl }: any) {
 
   const [isPublishOpen, setIsPublishOpen] = useState(false);
   const [newMoment, setNewMoment] = useState({ content: '', location: '', images: [] as string[] });
+  const [editingMoment, setEditingMoment] = useState<{ id: string, date: string } | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -39,13 +58,13 @@ export default function MomentList({ moments, authorName, avatarUrl }: any) {
   const [isDeleting, setIsDeleting] = useState(false);
 
   const processedMoments = useMemo(() => {
-    let baseMoments = moments ? [...moments] : [];
+    const baseMoments = moments ? [...moments] : [];
 
     // 拦截并在顶层混合暂缓队列的数据
     const pendingMoments = operations
       .filter(op => op.type === 'create_moment')
       .map(op => ({
-        ...op.payload,
+        ...(op.payload as Moment),
         opId: op.id,
         isPending: true
       }));
@@ -81,8 +100,8 @@ export default function MomentList({ moments, authorName, avatarUrl }: any) {
   };
 
   const handleFileUpload = async (files: FileList | File[]) => {
-    const picUrl = (siteConfig as any).picBedUrl || "https://pic.dusays.com";
-    const picToken = (siteConfig as any).picBedToken;
+    const picUrl = siteConfig.picBedUrl || "https://pic.dusays.com";
+    const picToken = siteConfig.picBedToken;
     if (!picToken) { showToast("未配置图床 Token！", "error"); return; }
     setIsUploading(true);
     showToast(`正在上传 ${files.length} 张图片...`, "info");
@@ -107,8 +126,8 @@ export default function MomentList({ moments, authorName, avatarUrl }: any) {
         setNewMoment(prev => ({ ...prev, images: [...prev.images, ...newUrls] }));
         showToast(`✅ 成功添加 ${newUrls.length} 张图片`, "success");
       }
-    } catch (error: any) {
-      showToast(`连接异常: ${error.message}`, "error");
+    } catch (error: unknown) {
+      showToast(`连接异常: ${getErrorMessage(error)}`, "error");
     } finally {
       setIsUploading(false);
       setIsDragging(false);
@@ -122,40 +141,99 @@ export default function MomentList({ moments, authorName, avatarUrl }: any) {
     if (e.dataTransfer.files && e.dataTransfer.files.length > 0) handleFileUpload(e.dataTransfer.files);
   };
 
-  const handleAddImageUrl = () => {
-    if (imageUrlInput.trim()) {
-      setNewMoment(prev => ({ ...prev, images: [...prev.images, imageUrlInput.trim()] }));
-      setImageUrlInput('');
-      showToast("✅ 已添加网络图片", "success");
+  const getValidImageUrl = (value: string) => {
+    const url = value.trim();
+    if (!url) return '';
+
+    try {
+      const parsed = new URL(url);
+      return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? url : '';
+    } catch {
+      return '';
     }
   };
 
+  const handleAddImageUrl = () => {
+    const url = getValidImageUrl(imageUrlInput);
+    if (!url) {
+      showToast("请输入完整的 http(s) 图片链接", "warning");
+      return;
+    }
+
+    setNewMoment(prev => ({ ...prev, images: Array.from(new Set([...prev.images, url])) }));
+    setImageUrlInput('');
+    showToast("✅ 已添加网络图片", "success");
+  };
+
+  const getMomentDraft = () => {
+    const pendingUrl = getValidImageUrl(imageUrlInput);
+    return {
+      ...newMoment,
+      images: Array.from(new Set([...newMoment.images, ...(pendingUrl ? [pendingUrl] : [])]))
+    };
+  };
+
+  const closeMomentEditor = () => {
+    setIsPublishOpen(false);
+    setEditingMoment(null);
+    setNewMoment({ content: '', location: '', images: [] });
+    setImageUrlInput('');
+  };
+
+  const openNewMomentEditor = () => {
+    setEditingMoment(null);
+    setNewMoment({ content: '', location: '', images: [] });
+    setImageUrlInput('');
+    setIsPublishOpen(true);
+  };
+
+  const openExistingMomentEditor = (moment: Moment) => {
+    setEditingMoment({ id: moment.id, date: moment.date });
+    setNewMoment({
+      content: moment.content || '',
+      location: moment.location || '',
+      images: Array.isArray(moment.images) ? [...moment.images] : (moment.images ? [moment.images] : [])
+    });
+    setImageUrlInput('');
+    setIsPublishOpen(true);
+  };
+
   const handleQueueMoment = () => {
-    if (!newMoment.content.trim()) {
+    if (imageUrlInput.trim() && !getValidImageUrl(imageUrlInput)) {
+      showToast("图片链接无效，请输入完整的 http(s) 地址", "warning");
+      return;
+    }
+
+    const draft = getMomentDraft();
+    if (!draft.content.trim()) {
       showToast("内容不能为空哦！", "warning");
       return;
     }
     const payload = {
       id: `moment-${Date.now()}`,
       date: new Date().toISOString(),
-      content: newMoment.content,
-      location: newMoment.location,
-      images: newMoment.images
+      content: draft.content,
+      location: draft.location,
+      images: draft.images
     };
     addOperation({
       id: `op-moment-${Date.now()}`,
       type: 'create_moment',
-      label: `[发布说说] ${newMoment.content.slice(0, 12)}...`,
-      payload: payload,
-      timestamp: new Date().toLocaleString()
+      label: `[发布说说] ${draft.content.slice(0, 12)}...`,
+      payload: payload
     });
     showToast("✅ 队列保存成功！\n请点击右上角导航栏的 📥 收件箱更新本地", "success");
-    setIsPublishOpen(false);
-    setNewMoment({ content: '', location: '', images: [] });
+    closeMomentEditor();
   };
 
   const handleDirectPublish = async () => {
-    if (!newMoment.content.trim()) {
+    if (imageUrlInput.trim() && !getValidImageUrl(imageUrlInput)) {
+      showToast("图片链接无效，请输入完整的 http(s) 地址", "warning");
+      return;
+    }
+
+    const draft = getMomentDraft();
+    if (!draft.content.trim()) {
       showToast("说说内容不能为空！", "error");
       return;
     }
@@ -168,11 +246,11 @@ export default function MomentList({ moments, authorName, avatarUrl }: any) {
       const configData = await configRes.json();
 
       const payload = {
-        id: `moment-${Date.now()}`,
-        date: new Date().toISOString(),
-        content: newMoment.content,
-        location: newMoment.location,
-        images: newMoment.images
+        id: editingMoment?.id || `moment-${Date.now()}`,
+        date: editingMoment?.date || new Date().toISOString(),
+        content: draft.content,
+        location: draft.location,
+        images: draft.images
       };
       const apiUrl = `http://127.0.0.1:${configData.api_port}/api/moments/save`;
 
@@ -186,15 +264,14 @@ export default function MomentList({ moments, authorName, avatarUrl }: any) {
 
       const data = await res.json();
       if (data.success) {
-        showToast("🎉 发布成功！正在刷新...", "success");
-        setIsPublishOpen(false);
-        setNewMoment({ content: '', location: '', images: [] });
+        showToast(editingMoment ? "说说已更新，正在刷新..." : "🎉 发布成功！正在刷新...", "success");
+        closeMomentEditor();
         setTimeout(() => window.location.reload(), 1000);
       } else {
         showToast(`⚠️ 后端拒绝了请求：${data.message}`, "error");
       }
-    } catch (error: any) {
-      showToast(`🚨 请求彻底断裂：${error.message}`, "error");
+    } catch (error: unknown) {
+      showToast(`🚨 请求彻底断裂：${getErrorMessage(error)}`, "error");
     } finally {
       setIsSubmitting(false);
     }
@@ -221,17 +298,17 @@ export default function MomentList({ moments, authorName, avatarUrl }: any) {
       } else {
         showToast(`删除失败: ${data.message}`, "error");
       }
-    } catch (error: any) {
-      showToast(`连接失败: ${error.message}`, "error");
+    } catch (error: unknown) {
+      showToast(`连接失败: ${getErrorMessage(error)}`, "error");
     } finally {
       setIsDeleting(false);
       setDeleteConfirmId(null);
     }
   };
 
-  const handleDeleteClick = (moment: any) => {
+  const handleDeleteClick = (moment: Moment) => {
     if (moment.isPending) {
-      removeOperation(moment.opId);
+      if (moment.opId) removeOperation(moment.opId);
       showToast("已撤销暂缓的说说", "success");
     } else {
       setDeleteConfirmId(moment.id);
@@ -246,7 +323,7 @@ export default function MomentList({ moments, authorName, avatarUrl }: any) {
       return (
         <div className="mt-8 flex justify-center w-full">
           <div onClick={() => setLightbox({ images, index: 0 })} className="max-w-[280px] overflow-hidden rounded-2xl border border-slate-200/50 dark:border-white/10 shadow-xl cursor-zoom-in group">
-            <img src={images[0]} alt="moment" className="w-full h-auto max-h-[400px] object-contain group-hover:scale-105 transition-transform duration-500" />
+            <img src={images[0]} alt="moment" referrerPolicy="no-referrer" className="w-full h-auto max-h-[400px] object-contain group-hover:scale-105 transition-transform duration-500" />
           </div>
         </div>
       );
@@ -262,7 +339,7 @@ export default function MomentList({ moments, authorName, avatarUrl }: any) {
             const isLastVisible = idx === 8 && count > 9;
             return (
               <div key={idx} onClick={() => setLightbox({ images, index: idx })} className="group relative aspect-square overflow-hidden rounded-xl bg-slate-200/20 dark:bg-slate-700/20 border border-slate-200/50 dark:border-white/10 cursor-zoom-in">
-                <img src={src} alt="moment" className="absolute inset-0 w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" />
+                <img src={src} alt="moment" referrerPolicy="no-referrer" className="absolute inset-0 w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" />
                 {isLastVisible && (
                   <div className="absolute inset-0 bg-black/60 flex items-center justify-center text-white backdrop-blur-[2px]">
                     <span className="text-xl font-black">+{count - 9}</span>
@@ -277,7 +354,7 @@ export default function MomentList({ moments, authorName, avatarUrl }: any) {
   };
 
   // 🌟 将卡片渲染抽象为一个函数，方便分列渲染
-  const renderMomentCard = (moment: any) => (
+  const renderMomentCard = (moment: Moment) => (
     <motion.div
       key={moment.id}
       layout
@@ -294,10 +371,24 @@ export default function MomentList({ moments, authorName, avatarUrl }: any) {
         </div>
       )}
 
-      {/* 悬浮删除按钮 */}
+      {!moment.isPending && (
+        <button
+          type="button"
+          title="编辑说说"
+          aria-label="编辑说说"
+          onClick={() => openExistingMomentEditor(moment)}
+          className="absolute top-6 right-16 w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-400 hover:bg-indigo-500 hover:text-white flex items-center justify-center opacity-100 md:opacity-0 md:group-hover:opacity-100 focus:opacity-100 transition-all duration-300 shadow-sm z-10"
+        >
+          <Pencil size={14} />
+        </button>
+      )}
+
       <button
+        type="button"
+        title={moment.isPending ? "撤销暂存" : "删除说说"}
+        aria-label={moment.isPending ? "撤销暂存" : "删除说说"}
         onClick={() => handleDeleteClick(moment)}
-        className={`absolute ${moment.isPending ? 'top-10' : 'top-6'} right-6 w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-400 hover:bg-red-500 hover:text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all duration-300 shadow-sm z-10`}
+        className={`absolute ${moment.isPending ? 'top-10' : 'top-6'} right-6 w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-400 hover:bg-red-500 hover:text-white flex items-center justify-center opacity-100 md:opacity-0 md:group-hover:opacity-100 focus:opacity-100 transition-all duration-300 shadow-sm z-10`}
       >
         <Trash2 size={14} />
       </button>
@@ -349,7 +440,7 @@ export default function MomentList({ moments, authorName, avatarUrl }: any) {
 
       <div className="mb-16 flex flex-col items-center gap-8">
         <button
-          onClick={() => setIsPublishOpen(true)}
+          onClick={openNewMomentEditor}
           className="group relative px-10 py-3.5 bg-gradient-to-r from-indigo-500 to-purple-500 rounded-xl shadow-lg shadow-indigo-500/30 text-white font-black tracking-widest text-sm hover:shadow-indigo-500/50 hover:-translate-y-1 transition-all duration-300 flex items-center gap-2 overflow-hidden"
         >
           <div className="absolute inset-0 bg-white/20 translate-y-full group-hover:translate-y-0 transition-transform duration-300" />
@@ -420,9 +511,9 @@ export default function MomentList({ moments, authorName, avatarUrl }: any) {
 
               <div className="flex justify-between items-center mb-8">
                 <h2 className="text-2xl font-black text-slate-800 dark:text-white tracking-tight flex items-center gap-3">
-                  <Sparkles className="text-indigo-500" /> 记录新瞬间
+                  <Sparkles className="text-indigo-500" /> {editingMoment ? '编辑瞬间' : '记录新瞬间'}
                 </h2>
-                <button onClick={() => setIsPublishOpen(false)} className="w-10 h-10 flex items-center justify-center rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-red-500 transition-colors">
+                <button onClick={closeMomentEditor} className="w-10 h-10 flex items-center justify-center rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-red-500 transition-colors">
                   <X size={20} />
                 </button>
               </div>
@@ -478,6 +569,12 @@ export default function MomentList({ moments, authorName, avatarUrl }: any) {
                       placeholder="粘贴外链 URL 添加..."
                       value={imageUrlInput}
                       onChange={(e) => setImageUrlInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleAddImageUrl();
+                        }
+                      }}
                       className="w-full bg-white/50 dark:bg-slate-950/50 border border-slate-200 dark:border-slate-700/50 rounded-2xl py-3 pl-12 pr-4 text-sm text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
                     />
                   </div>
@@ -495,7 +592,7 @@ export default function MomentList({ moments, authorName, avatarUrl }: any) {
                 <div className="grid grid-cols-4 sm:grid-cols-5 gap-3 mb-8">
                   {newMoment.images.map((img, idx) => (
                     <div key={idx} className="relative aspect-square rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 shadow-sm group">
-                      <img src={img} alt="preview" className="w-full h-full object-cover" />
+                      <img src={img} alt="preview" referrerPolicy="no-referrer" className="w-full h-full object-cover" />
                       <button
                         onClick={(e) => { e.stopPropagation(); setNewMoment(prev => ({ ...prev, images: prev.images.filter((_, i) => i !== idx) })) }}
                         className="absolute top-1.5 right-1.5 w-6 h-6 flex items-center justify-center bg-black/60 text-white rounded-full opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-500"
@@ -508,17 +605,19 @@ export default function MomentList({ moments, authorName, avatarUrl }: any) {
               )}
 
               <div className="flex flex-wrap gap-3 mt-auto pt-4 border-t border-slate-200/50 dark:border-slate-700/50">
-                <button onClick={() => setIsPublishOpen(false)} className="flex-1 py-4 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-black uppercase tracking-widest text-xs hover:bg-slate-200 dark:hover:bg-slate-700 transition-all">
+                <button onClick={closeMomentEditor} className="flex-1 py-4 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-black uppercase tracking-widest text-xs hover:bg-slate-200 dark:hover:bg-slate-700 transition-all">
                   取消
                 </button>
 
-                <button
-                  onClick={handleQueueMoment}
-                  disabled={isUploading || isSubmitting}
-                  className="flex-[1.5] py-4 px-2 rounded-2xl bg-slate-800 text-white font-black uppercase tracking-[0.1em] text-xs shadow-lg hover:bg-slate-900 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
-                >
-                  <Send size={16} /> 加入队列
-                </button>
+                {!editingMoment && (
+                  <button
+                    onClick={handleQueueMoment}
+                    disabled={isUploading || isSubmitting}
+                    className="flex-[1.5] py-4 px-2 rounded-2xl bg-slate-800 text-white font-black uppercase tracking-[0.1em] text-xs shadow-lg hover:bg-slate-900 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+                  >
+                    <Send size={16} /> 加入队列
+                  </button>
+                )}
 
                 <button
                   onClick={handleDirectPublish}
@@ -526,7 +625,7 @@ export default function MomentList({ moments, authorName, avatarUrl }: any) {
                   className="flex-[2] py-4 px-2 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-black uppercase tracking-[0.2em] text-[13px] shadow-lg shadow-emerald-500/30 hover:shadow-emerald-500/50 hover:scale-[1.02] transition-all disabled:opacity-50 flex items-center justify-center gap-2"
                 >
                   {isSubmitting ? <Clock className="animate-spin" size={18} /> : <Zap size={18} className="fill-current text-yellow-300" />}
-                  立即发布
+                  {editingMoment ? '保存修改' : '立即发布'}
                 </button>
               </div>
 
@@ -572,7 +671,7 @@ export default function MomentList({ moments, authorName, avatarUrl }: any) {
               </>
             )}
             <motion.div key={lightbox.index} initial={{ opacity: 0, scale: 0.9, x: 50 }} animate={{ opacity: 1, scale: 1, x: 0 }} exit={{ opacity: 0, scale: 0.9, x: -50 }} className="relative w-full h-full flex flex-col items-center justify-center p-4 md:p-12 pointer-events-none">
-              <img src={lightbox.images[lightbox.index]} className="max-w-full max-h-[85vh] object-contain rounded-2xl shadow-[0_0_80px_rgba(0,0,0,0.5)] border border-white/10" alt="fullscreen" />
+              <img src={lightbox.images[lightbox.index]} referrerPolicy="no-referrer" className="max-w-full max-h-[85vh] object-contain rounded-2xl shadow-[0_0_80px_rgba(0,0,0,0.5)] border border-white/10" alt="fullscreen" />
               <div className="absolute bottom-10 px-5 py-2 rounded-full bg-white/5 backdrop-blur-md text-white/70 text-xs font-black tracking-widest border border-white/10">
                 {lightbox.index + 1} / {lightbox.images.length}
               </div>

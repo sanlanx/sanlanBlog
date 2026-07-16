@@ -9,6 +9,17 @@ import { useToast } from './ToastProvider';
 import { AlertTriangle } from 'lucide-react';
 import { siteConfig } from '../siteConfig';
 
+type PywebviewApi = {
+  minimize_window?: () => void;
+  maximize_window?: () => void;
+  close_window?: () => void;
+};
+
+const getPywebviewApi = (): PywebviewApi | undefined => {
+  if (typeof window === 'undefined') return undefined;
+  return (window as Window & { pywebview?: { api?: PywebviewApi } }).pywebview?.api;
+};
+
 export default function Navbar() {
   const [showNav, setShowNav] = useState(true);
   const [lastScrollY, setLastScrollY] = useState(0);
@@ -34,7 +45,7 @@ export default function Navbar() {
             localStorage.setItem('targetBlogPath', data.blogPath);
           }
         }
-      } catch (e) {
+      } catch {
         const path = localStorage.getItem('targetBlogPath') || "F:/Projects/my-blog";
         setTargetBlogPath(path);
       }
@@ -70,19 +81,13 @@ export default function Navbar() {
   ];
 
   const handleMinimize = () => {
-    if (typeof window !== 'undefined' && (window as any).pywebview?.api) {
-      (window as any).pywebview.api.minimize_window();
-    }
+    getPywebviewApi()?.minimize_window?.();
   };
   const handleMaximize = () => {
-    if (typeof window !== 'undefined' && (window as any).pywebview?.api) {
-      (window as any).pywebview.api.maximize_window();
-    }
+    getPywebviewApi()?.maximize_window?.();
   };
   const handleClose = () => {
-    if (typeof window !== 'undefined' && (window as any).pywebview?.api) {
-      (window as any).pywebview.api.close_window();
-    }
+    getPywebviewApi()?.close_window?.();
   };
 
   // 🌟 监控增强版更新逻辑
@@ -106,15 +111,15 @@ export default function Navbar() {
           switch (op.type) {
             case 'sync_photowall':
               apiUrl = `${apiBase}/api/gallery/sync`;
-              body = { albums: op.value };
+              body = { albums: op.value ?? op.payload };
               break;
             case 'sync_friends':
               apiUrl = `${apiBase}/api/friends/sync`;
-              body = { friends: op.value };
+              body = { friends: op.value ?? op.payload };
               break;
             case 'sync_projects':
               apiUrl = `${apiBase}/api/projects/sync`;
-              body = { projects: op.value };
+              body = { projects: op.value ?? op.payload };
               break;
             case 'CONFIG':
               apiUrl = `${apiBase}/api/config/update`;
@@ -153,8 +158,9 @@ export default function Navbar() {
           window.location.reload();
         }, 2000);
 
-      } catch (error: any) {
-        showToast(`后端连接异常: ${error.message}`, "error");
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error);
+        showToast(`后端连接异常: ${message}`, "error");
       }
     };
 
@@ -187,7 +193,7 @@ export default function Navbar() {
       } else {
         showToast(`❌ 同步失败: ${data.message}`, "error");
       }
-    } catch (error) {
+    } catch {
       showToast("无法连接到 Python 桌面核心引擎进行同步", "error");
     }
   };

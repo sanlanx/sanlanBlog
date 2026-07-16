@@ -13,11 +13,24 @@ interface Props {
   allHistoryChatterTags: string[];
   isLoadingTags: boolean;
   allHistoryMoods: string[];
-  onSave: (isPublish: boolean) => void;
+  onSave: (isPublish: boolean, nextTags?: string[]) => void;
   isSaving: boolean;
   lastSaved: string | null;
   onOpenImageTool: () => void;
 }
+
+type LabelProps = {
+  icon: React.ComponentType<{ size?: number; className?: string }>;
+  text: string;
+  color: string;
+};
+
+const Label = ({ icon: Icon, text, color }: LabelProps) => (
+  <div className={`flex items-center gap-2 mb-3 border-l-4 ${color} pl-4`}>
+    <Icon size={14} className="text-slate-400" />
+    <span className="font-black text-[10px] uppercase tracking-[0.2em] text-slate-800 dark:text-slate-200">{text}</span>
+  </div>
+);
 
 export default function MetaMatrix({
   type, tags, setTags, cover, setCover, summary, setSummary, mood, setMood,
@@ -26,20 +39,34 @@ export default function MetaMatrix({
   const [tagInput, setTagInput] = useState('');
   const currentHistoryTags = type === 'chatter' ? allHistoryChatterTags : allHistoryPostTags;
 
+  const normalizeTag = (value: string) => value.trim().replace(/^#/, '');
+
+  const getTagsWithPendingInput = () => {
+    const val = normalizeTag(tagInput);
+    if (!val || tags.includes(val)) return tags;
+    return [...tags, val];
+  };
+
+  const commitTagInput = () => {
+    const nextTags = getTagsWithPendingInput();
+    if (nextTags !== tags) {
+      setTags(nextTags);
+    }
+    setTagInput('');
+    return nextTags;
+  };
+
   const handleAddTag = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter' && tagInput.trim() !== '') {
-      const val = tagInput.trim().replace(/^#/, '');
-      if (!tags.includes(val)) setTags([...tags, val]);
-      setTagInput('');
+    if ((e.key === 'Enter' || e.key === ',' || e.key === '，') && tagInput.trim() !== '') {
+      e.preventDefault();
+      commitTagInput();
     }
   };
 
-  const Label = ({ icon: Icon, text, color }: any) => (
-    <div className={`flex items-center gap-2 mb-3 border-l-4 ${color} pl-4`}>
-      <Icon size={14} className="text-slate-400" />
-      <span className="font-black text-[10px] uppercase tracking-[0.2em] text-slate-800 dark:text-slate-200">{text}</span>
-    </div>
-  );
+  const handleSaveClick = (isPublish: boolean) => {
+    const nextTags = commitTagInput();
+    onSave(isPublish, nextTags);
+  };
 
   return (
     <div className="flex flex-col h-full overflow-hidden relative">
@@ -56,7 +83,8 @@ export default function MetaMatrix({
           <Label icon={ImageIcon} text="Cover Image" color="border-indigo-500" />
           <div onClick={onOpenImageTool} className="w-full aspect-video bg-black/10 dark:bg-black/40 rounded-[32px] border-2 border-dashed border-white/10 flex items-center justify-center overflow-hidden mb-4 group relative cursor-pointer shadow-inner transition-all">
             {cover ? (
-              <img src={cover} className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={cover} alt="文章封面预览" className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
             ) : (
               <div className="flex flex-col items-center gap-2 text-slate-400">
                 <CloudUpload size={28} className="opacity-30 group-hover:opacity-100 group-hover:text-indigo-400 transition-all" />
@@ -86,6 +114,7 @@ export default function MetaMatrix({
               ))}
               <input
                 type="text" value={tagInput} onChange={(e) => setTagInput(e.target.value)} onKeyDown={handleAddTag}
+                onBlur={commitTagInput}
                 placeholder="+" className="flex-1 min-w-[60px] bg-transparent text-xs outline-none text-slate-800 dark:text-white"
               />
             </div>
@@ -147,6 +176,7 @@ export default function MetaMatrix({
             <p className="mt-2 text-[9px] text-slate-400 italic px-2">提示：摘要将显示在首页卡片和搜索预览中。</p>
           </div>
         )}
+
       </div>
 
       {/* 底部按钮 */}
@@ -158,13 +188,13 @@ export default function MetaMatrix({
           </div>
           <div className="flex gap-3">
             <button
-              onClick={() => onSave(false)} disabled={isSaving}
+              onClick={() => handleSaveClick(false)} disabled={isSaving}
               className="flex-1 py-3.5 bg-white/20 hover:bg-white/30 text-slate-800 dark:text-white font-black text-[10px] uppercase tracking-widest rounded-2xl border border-white/30 transition-all flex items-center justify-center gap-2 active:scale-95 disabled:opacity-50 shadow-sm"
             >
               <Save size={14} /> 存为草稿
             </button>
             <button
-              onClick={() => onSave(true)} disabled={isSaving}
+              onClick={() => handleSaveClick(true)} disabled={isSaving}
               className="flex-1 py-3.5 bg-indigo-600 hover:bg-indigo-500 text-white font-black text-[10px] uppercase tracking-widest rounded-2xl shadow-xl shadow-indigo-600/20 transition-all flex items-center justify-center gap-2 active:scale-95 disabled:opacity-50"
             >
               <Send size={14} /> 正式发布

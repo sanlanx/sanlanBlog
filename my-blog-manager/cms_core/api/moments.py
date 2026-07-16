@@ -1,6 +1,7 @@
 import os
+import json
 from fastapi import APIRouter
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import List, Optional
 
 router = APIRouter()
@@ -11,7 +12,7 @@ class MomentPayload(BaseModel):
     date: str
     content: str
     location: Optional[str] = ""
-    images: List[str] = []
+    images: List[str] = Field(default_factory=list)
 
 
 @router.post("/save")
@@ -36,16 +37,16 @@ def save_moment(payload: MomentPayload):
 
         # 构造 Markdown Front-matter
         frontmatter_lines = ["---"]
-        frontmatter_lines.append(f'id: "{payload.id}"')
-        frontmatter_lines.append(f'date: "{payload.date}"')
+        frontmatter_lines.append(f"id: {json.dumps(payload.id, ensure_ascii=False)}")
+        frontmatter_lines.append(f"date: {json.dumps(payload.date, ensure_ascii=False)}")
 
         if payload.location:
-            frontmatter_lines.append(f'location: "{payload.location}"')
+            frontmatter_lines.append(f"location: {json.dumps(payload.location, ensure_ascii=False)}")
 
         if payload.images:
             frontmatter_lines.append("images:")
             for img in payload.images:
-                frontmatter_lines.append(f"  - '{img}'")
+                frontmatter_lines.append(f"  - {json.dumps(img, ensure_ascii=False)}")
 
         frontmatter_lines.append("---")
         frontmatter_lines.append("")  # 留一个空行

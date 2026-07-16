@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 import 'gitalk/dist/gitalk.css';
 import Gitalk from 'gitalk';
 
-import { siteConfig } from '../siteConfig';
+import { gitalkConfigError, gitalkSettings } from './gitalkConfig';
 
 // 🌟 专门为炼金实验室定制的 Gitalk 组件，不影响原有的 Comments.tsx
 export default function LabComments({ pageId }: { pageId?: string }) {
@@ -13,7 +13,7 @@ export default function LabComments({ pageId }: { pageId?: string }) {
   const pathname = usePathname();
 
   useEffect(() => {
-    if (!containerRef.current) return;
+    if (!containerRef.current || gitalkConfigError) return;
 
     // 清空之前的评论区，防止切换月份时叠加
     containerRef.current.innerHTML = '';
@@ -22,12 +22,12 @@ export default function LabComments({ pageId }: { pageId?: string }) {
     const finalId = (pageId || pathname.replace(/\/$/, '') || '/').substring(0, 49);
 
     const gitalk = new Gitalk({
-      clientID: siteConfig.gitalkConfig.clientID,
-      clientSecret: siteConfig.gitalkConfig.clientSecret,
-      repo: siteConfig.gitalkConfig.repo,
-      owner: siteConfig.gitalkConfig.owner,
-      admin: siteConfig.gitalkConfig.admin,
-      proxy: '/api/github',
+      clientID: gitalkSettings.clientID,
+      clientSecret: gitalkSettings.clientSecret,
+      repo: gitalkSettings.repo,
+      owner: gitalkSettings.owner,
+      admin: gitalkSettings.admin,
+      proxy: gitalkSettings.proxy,
       id: finalId, // 这里的 ID 决定了留言板对应 GitHub 的哪个 Issue
       distractionFreeMode: false,
     });
@@ -46,7 +46,13 @@ export default function LabComments({ pageId }: { pageId?: string }) {
   return (
     <div className="w-full mt-16 relative">
       <div className="absolute -top-10 left-1/2 -translate-x-1/2 w-3/4 h-32 bg-indigo-500/10 dark:bg-indigo-500/20 blur-3xl rounded-full pointer-events-none z-0"></div>
-      <div ref={containerRef} className="relative z-10 custom-gitalk-glass pt-6 border-t border-slate-200/50 dark:border-slate-700/50" />
+      {gitalkConfigError ? (
+        <div role="status" className="relative z-10 border-t border-amber-500/30 pt-6 text-center text-sm font-medium text-amber-700 dark:text-amber-300">
+          {gitalkConfigError}
+        </div>
+      ) : (
+        <div ref={containerRef} className="relative z-10 custom-gitalk-glass pt-6 border-t border-slate-200/50 dark:border-slate-700/50" />
+      )}
 
       {/* 🌟 保留你原来的毛玻璃样式 */}
       <style jsx global>{`

@@ -6,13 +6,21 @@ import PageTransition from '../../components/PageTransition';
 import MomentList from './MomentList';
 import { siteConfig } from '../../siteConfig';
 
+type Moment = {
+  id: string;
+  date: string;
+  location: string;
+  images: string[];
+  content: string;
+};
+
 export const metadata = {
   title: "说说 | " + siteConfig.authorName + " の 博客",
   description: "生活动态与瞬间记录",
 };
 
 export default function MomentsPage() {
-  let allMoments: any[] = [];
+  let allMoments: Moment[] = [];
 
   try {
     // 🌟 终极防漏绝招：同时扫描两个可能的文件夹，把所有的说说都抓出来！
@@ -32,7 +40,7 @@ export default function MomentsPage() {
             id: fileName.replace(/\.md$/, ''),
             date: data.date || '1970-01-01',
             location: data.location || '',
-            images: data.images || [],
+            images: Array.isArray(data.images) ? data.images : (data.images ? [data.images] : []),
             content: content.trim()
           });
         });

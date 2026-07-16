@@ -3,7 +3,7 @@
 import { useEffect, useRef } from 'react';
 import 'gitalk/dist/gitalk.css';
 import Gitalk from 'gitalk';
-import { siteConfig } from '../siteConfig';
+import { gitalkConfigError, gitalkSettings } from './gitalkConfig';
 
 interface MomentCommentsProps {
   id: string; // 必须传入说说的专属 ID
@@ -13,28 +13,41 @@ export default function MomentComments({ id }: MomentCommentsProps) {
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!containerRef.current) return;
+    if (!containerRef.current || gitalkConfigError) return;
 
     // 清空重载，防止 React 严格模式下重复渲染
     containerRef.current.innerHTML = '';
 
     const gitalk = new Gitalk({
-      clientID: siteConfig.gitalkConfig.clientID,
-      clientSecret: siteConfig.gitalkConfig.clientSecret,
-      repo: siteConfig.gitalkConfig.repo,
-      owner: siteConfig.gitalkConfig.owner,
-      admin: siteConfig.gitalkConfig.admin,
+      clientID: gitalkSettings.clientID,
+      clientSecret: gitalkSettings.clientSecret,
+      repo: gitalkSettings.repo,
+      owner: gitalkSettings.owner,
+      admin: gitalkSettings.admin,
+      proxy: gitalkSettings.proxy,
       // 截取前49个字符作为 GitHub Issue 的 Label（Gitalk 的要求）
       id: id.substring(0, 49),
       distractionFreeMode: false,
     });
 
     gitalk.render(containerRef.current);
+
+    const url = new URL(window.location.href);
+    if (url.searchParams.has('code')) {
+      url.searchParams.delete('code');
+      window.history.replaceState({}, document.title, url.toString());
+    }
   }, [id]);
 
   return (
     <div className="w-full relative">
-      <div ref={containerRef} className="moment-gitalk" />
+      {gitalkConfigError ? (
+        <div role="status" className="text-center text-xs font-medium text-amber-700 dark:text-amber-300">
+          {gitalkConfigError}
+        </div>
+      ) : (
+        <div ref={containerRef} className="moment-gitalk" />
+      )}
 
       {/* 🌟 朋友圈级专属魔改 CSS：极简、紧凑、无边框 */}
       <style jsx global>{`

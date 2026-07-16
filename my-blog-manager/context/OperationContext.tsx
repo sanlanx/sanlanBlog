@@ -1,22 +1,23 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState } from 'react';
 
 // 定义操作的类型
 export type OperationType = 'POST' | 'CHATTER' | 'CONFIG' | 'GALLERY' | 'FRIEND';
 
 export interface Operation {
   id: string;
-  type: OperationType;
+  type: OperationType | string;
   label: string;      // 显示在列表里的简短描述，如 "修改文章：GNN研究"
-  description: string; // 详细描述
+  description?: string; // 详细描述
   timestamp: string;
-  payload: any;       // 实际要修改的数据内容
+  payload?: unknown;       // 实际要修改的数据内容
+  value?: unknown;
 }
 
 interface OperationContextType {
   operations: Operation[];
-  addOperation: (op: Omit<Operation, 'id' | 'timestamp'>) => void;
+  addOperation: (op: Omit<Operation, 'timestamp'> & { id?: string }) => void;
   removeOperation: (id: string) => void;
   clearOperations: () => void;
 }
@@ -27,10 +28,10 @@ export function OperationProvider({ children }: { children: React.ReactNode }) {
   const [operations, setOperations] = useState<Operation[]>([]);
 
   // 添加操作（如果同类型的操作已存在，则覆盖，防止重复积攒）
-  const addOperation = (op: Omit<Operation, 'id' | 'timestamp'>) => {
+  const addOperation = (op: Omit<Operation, 'timestamp'> & { id?: string }) => {
     const newOp: Operation = {
       ...op,
-      id: Math.random().toString(36).substr(2, 9),
+      id: op.id || Math.random().toString(36).substr(2, 9),
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     };
 

@@ -95,3 +95,219 @@ input[type=range]::-webkit-slider-thumb {
   scrollbar-width: thin;
   scrollbar-color: rgba(99, 102, 241, 0.3) transparent;
 }
+
+/* GitHub-like Markdown rendering */
+.github-markdown {
+  color: #24292f;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+  font-size: 16px;
+  line-height: 1.5;
+  word-wrap: break-word;
+}
+
+.dark .github-markdown {
+  color: #c9d1d9;
+}
+
+.github-markdown > *:first-child {
+  margin-top: 0 !important;
+}
+
+.github-markdown > *:last-child {
+  margin-bottom: 0 !important;
+}
+
+.github-markdown a {
+  color: #0969da;
+  text-decoration: none;
+}
+
+.github-markdown a:hover {
+  text-decoration: underline;
+}
+
+.dark .github-markdown a {
+  color: #58a6ff;
+}
+
+.github-markdown p,
+.github-markdown blockquote,
+.github-markdown ul,
+.github-markdown ol,
+.github-markdown dl,
+.github-markdown table,
+.github-markdown pre,
+.github-markdown details {
+  margin-top: 0;
+  margin-bottom: 16px;
+}
+
+.github-markdown h1,
+.github-markdown h2,
+.github-markdown h3,
+.github-markdown h4,
+.github-markdown h5,
+.github-markdown h6 {
+  margin-top: 24px;
+  margin-bottom: 16px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: 0;
+  color: #24292f;
+}
+
+.dark .github-markdown h1,
+.dark .github-markdown h2,
+.dark .github-markdown h3,
+.dark .github-markdown h4,
+.dark .github-markdown h5,
+.dark .github-markdown h6 {
+  color: #f0f6fc;
+}
+
+.github-markdown h1,
+.github-markdown h2 {
+  padding-bottom: 0.3em;
+  border-bottom: 1px solid #d0d7de;
+}
+
+.dark .github-markdown h1,
+.dark .github-markdown h2 {
+  border-bottom-color: #30363d;
+}
+
+.github-markdown h1 { font-size: 2em; }
+.github-markdown h2 { font-size: 1.5em; }
+.github-markdown h3 { font-size: 1.25em; }
+.github-markdown h4 { font-size: 1em; }
+.github-markdown h5 { font-size: 0.875em; }
+.github-markdown h6 { font-size: 0.85em; color: #57606a; }
+.dark .github-markdown h6 { color: #8b949e; }
+
+.github-markdown ul,
+.github-markdown ol {
+  padding-left: 2em;
+}
+
+.github-markdown ul { list-style: disc; }
+.github-markdown ol { list-style: decimal; }
+.github-markdown li + li { margin-top: 0.25em; }
+.github-markdown li > p { margin-top: 16px; }
+
+.github-markdown blockquote {
+  padding: 0 1em;
+  color: #57606a;
+  border-left: 0.25em solid #d0d7de;
+}
+
+.dark .github-markdown blockquote {
+  color: #8b949e;
+  border-left-color: #30363d;
+}
+
+.github-markdown code,
+.github-markdown tt {
+  padding: 0.2em 0.4em;
+  margin: 0;
+  font-size: 85%;
+  white-space: break-spaces;
+  background-color: rgba(175, 184, 193, 0.2);
+  border-radius: 6px;
+  font-family: ui-monospace, SFMono-Regular, SFMono-Regular, Consolas, "Liberation Mono", Menlo, monospace;
+}
+
+.dark .github-markdown code,
+.dark .github-markdown tt {
+  background-color: rgba(110, 118, 129, 0.4);
+}
+
+.github-markdown pre {
+  padding: 16px;
+  overflow: auto;
+  font-size: 85%;
+  line-height: 1.45;
+  background-color: #f6f8fa;
+  border-radius: 6px;
+}
+
+.dark .github-markdown pre {
+  background-color: #161b22;
+}
+
+.github-markdown pre code {
+  display: inline;
+  max-width: none;
+  padding: 0;
+  margin: 0;
+  overflow: visible;
+  line-height: inherit;
+  word-wrap: normal;
+  background-color: transparent;
+  border: 0;
+  white-space: pre;
+}
+
+.github-markdown table {
+  display: block;
+  width: max-content;
+  max-width: 100%;
+  overflow: auto;
+  border-spacing: 0;
+  border-collapse: collapse;
+}
+
+.github-markdown table th,
+.github-markdown table td {
+  padding: 6px 13px;
+  border: 1px solid #d0d7de;
+}
+
+.dark .github-markdown table th,
+.dark .github-markdown table td {
+  border-color: #30363d;
+}
+
+.github-markdown table tr {
+  background-color: #ffffff;
+  border-top: 1px solid #d8dee4;
+}
+
+.github-markdown table tr:nth-child(2n) {
+  background-color: #f6f8fa;
+}
+
+.dark .github-markdown table tr {
+  background-color: #0d1117;
+  border-top-color: #21262d;
+}
+
+.dark .github-markdown table tr:nth-child(2n) {
+  background-color: #161b22;
+}
+
+.github-markdown img {
+  max-width: 100%;
+  box-sizing: content-box;
+  background-color: #ffffff;
+}
+
+.dark .github-markdown img {
+  background-color: #0d1117;
+}
+
+.github-markdown hr {
+  height: 0.25em;
+  padding: 0;
+  margin: 24px 0;
+  background-color: #d0d7de;
+  border: 0;
+}
+
+.dark .github-markdown hr {
+  background-color: #30363d;
+}
+
+.github-markdown input[type="checkbox"] {
+  margin: 0 0.2em 0.25em -1.4em;
+  vertical-align: middle;
+}

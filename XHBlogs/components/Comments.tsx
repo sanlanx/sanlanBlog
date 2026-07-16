@@ -6,27 +6,27 @@ import 'gitalk/dist/gitalk.css';
 import Gitalk from 'gitalk';
 
 // 🌟 引入全局配置，读取你的 GitHub OAuth 凭证
-import { siteConfig } from '../siteConfig'; // 如果路径报错，请检查层级是否需要改成 '../../siteConfig'
+import { gitalkConfigError, gitalkSettings } from './gitalkConfig';
 
 export default function Comments() {
   const containerRef = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
 
   useEffect(() => {
-    if (!containerRef.current) return;
+    if (!containerRef.current || gitalkConfigError) return;
 
     // 清空之前的评论区（防止 Next.js 路由切换时重复渲染）
     containerRef.current.innerHTML = '';
 
     const gitalk = new Gitalk({
-      clientID: siteConfig.gitalkConfig.clientID,
-      clientSecret: siteConfig.gitalkConfig.clientSecret,
-      repo: siteConfig.gitalkConfig.repo,
-      owner: siteConfig.gitalkConfig.owner,
-      admin: siteConfig.gitalkConfig.admin,
+      clientID: gitalkSettings.clientID,
+      clientSecret: gitalkSettings.clientSecret,
+      repo: gitalkSettings.repo,
+      owner: gitalkSettings.owner,
+      admin: gitalkSettings.admin,
 
       // 👇 指向我们自己的同源 API，彻底告别跨域和第三方拦截！
-      proxy: '/api/github',
+      proxy: gitalkSettings.proxy,
 
       id: (pathname.replace(/\/$/, '') || '/').substring(0, 49),
       distractionFreeMode: false,
@@ -50,7 +50,13 @@ export default function Comments() {
       <div className="absolute -top-10 left-1/2 -translate-x-1/2 w-3/4 h-32 bg-indigo-500/10 dark:bg-indigo-500/20 blur-3xl rounded-full pointer-events-none z-0"></div>
 
       {/* 🌟 Gitalk 容器：加入了优雅的顶部细边框，配合 custom-gitalk-glass 类名渲染毛玻璃 */}
-      <div ref={containerRef} className="relative z-10 custom-gitalk-glass pt-6 border-t border-slate-200/50 dark:border-slate-700/50" />
+      {gitalkConfigError ? (
+        <div role="status" className="relative z-10 border-t border-amber-500/30 pt-6 text-center text-sm font-medium text-amber-700 dark:text-amber-300">
+          {gitalkConfigError}
+        </div>
+      ) : (
+        <div ref={containerRef} className="relative z-10 custom-gitalk-glass pt-6 border-t border-slate-200/50 dark:border-slate-700/50" />
+      )}
 
       {/* 🌟 毛玻璃样式魔改核心 (覆盖 Gitalk 默认样式) */}
       <style jsx global>{`

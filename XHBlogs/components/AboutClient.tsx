@@ -212,7 +212,7 @@ export default function AboutClient({
                     .prose pre code { font-size: 0.9em !important; }
                   }
                 `}</style>
-                <div className="prose prose-slate dark:prose-invert prose-base md:prose-lg max-w-none text-slate-800 dark:text-slate-200 font-serif transition-colors duration-700 leading-relaxed scroll-smooth" dangerouslySetInnerHTML={{ __html: contentHtml }} />
+                <div className="github-markdown max-w-none transition-colors duration-700 scroll-smooth" dangerouslySetInnerHTML={{ __html: contentHtml }} />
               </div>
               <div className="mt-12 md:mt-16"><Comments /></div>
             </motion.div>
