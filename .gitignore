@@ -1,3 +1,4 @@
 .dev-logs/
 .dev-pids/
-
+.env*
+!.env.example

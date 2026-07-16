@@ -6,6 +6,14 @@ MANAGER_DIR="$ROOT_DIR/my-blog-manager"
 BLOG_DIR="$ROOT_DIR/XHBlogs"
 LOG_DIR="$ROOT_DIR/.dev-logs"
 PID_DIR="$ROOT_DIR/.dev-pids"
+ROOT_ENV_FILE="$ROOT_DIR/.env.local"
+
+if [[ -f "$ROOT_ENV_FILE" ]]; then
+  set -a
+  # shellcheck disable=SC1090
+  source "$ROOT_ENV_FILE"
+  set +a
+fi
 
 BACKEND_PORT="${BACKEND_PORT:-8000}"
 MANAGER_PORT="${MANAGER_PORT:-3000}"
@@ -25,6 +33,7 @@ Environment:
   BACKEND_PORT=$BACKEND_PORT
   MANAGER_PORT=$MANAGER_PORT
   BLOG_PORT=$BLOG_PORT
+  GITHUB_TOKEN 可在根目录 .env.local 中配置，用于读取私有贡献
 EOF
 }
 
