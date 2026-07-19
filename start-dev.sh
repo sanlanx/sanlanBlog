@@ -100,10 +100,10 @@ install_python_deps_if_needed() {
     python3 -m venv "$MANAGER_DIR/.venv"
   fi
 
-  if ! "$PYTHON_BIN" -c "import fastapi, uvicorn" >/dev/null 2>&1; then
+  if ! "$PYTHON_BIN" -c "import fastapi, uvicorn, yt_dlp" >/dev/null 2>&1; then
     echo "Python 后端依赖不完整，正在安装..."
     "$PYTHON_BIN" -m pip install --upgrade pip
-    "$PYTHON_BIN" -m pip install pywebview fastapi uvicorn python-multipart requests PyYAML markdown markdownify httpx
+    "$PYTHON_BIN" -m pip install pywebview fastapi uvicorn python-multipart requests PyYAML markdown markdownify httpx yt-dlp
   fi
 }
 

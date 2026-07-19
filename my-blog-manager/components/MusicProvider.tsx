@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useState, useRef, useEffect, ReactNode } from 'react';
 import { siteConfig } from '../siteConfig';
+import bilibiliMusic from '../data/bilibili_music.json';
 
 // 【增强版 LRC 歌词解析】
 function parseLrc(lrcText: string) {
@@ -36,6 +37,26 @@ function parseLrc(lrcText: string) {
 // 🌟 1. 扩充 Context 类型，加入 MusicPage 需要的所有属性
 type PlayMode = 'loop' | 'single' | 'random';
 
+type BilibiliMusicEntry = {
+  id: string;
+  name: string;
+  artist?: string;
+  cover?: string;
+  url: string;
+  lrc?: string;
+};
+
+const localPlaylist = (bilibiliMusic as BilibiliMusicEntry[]).map((song) => ({
+  id: song.id,
+  title: song.name,
+  artist: song.artist || 'Bilibili',
+  cover: song.cover || 'https://bu.dusays.com/2026/03/24/69c24230a5ff8.jpg',
+  src: song.url,
+  lrc: song.lrc || '无',
+  lrcUrl: null,
+  lyrics: [{ time: -1, text: song.lrc || '无' }],
+}));
+
 interface MusicContextType {
   playlist: any[];
   currentIndex: number;
@@ -63,7 +84,7 @@ interface MusicContextType {
 const MusicContext = createContext<MusicContextType | null>(null);
 
 export function MusicProvider({ children }: { children: ReactNode }) {
-  const [playlist, setPlaylist] = useState<any[]>([]);
+  const [playlist, setPlaylist] = useState<any[]>(localPlaylist);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -87,7 +108,7 @@ export function MusicProvider({ children }: { children: ReactNode }) {
         const res = await fetch(`/api/music?ids=${siteConfig.cloudMusicIds.join(',')}`);
         const rawResults = await res.json();
 
-        const mergedPlaylist = rawResults
+        const cloudPlaylist = rawResults
           .filter((song: any) => song && song.url && !song.error)
           .map((song: any) => ({
             id: song.id || Math.random().toString(),
@@ -100,17 +121,24 @@ export function MusicProvider({ children }: { children: ReactNode }) {
           }));
 
         if (isMounted) {
-          if (mergedPlaylist.length > 0) setPlaylist(mergedPlaylist);
-          else setCurrentLyric("云端链路受阻");
+          const mergedPlaylist = [...cloudPlaylist, ...localPlaylist];
+          setPlaylist(mergedPlaylist);
+          if (mergedPlaylist.length === 0) setCurrentLyric("云端链路受阻");
           setIsLoading(false);
         }
       } catch (error) {
-        if (isMounted) { setCurrentLyric("网络初始化失败"); setIsLoading(false); }
+        if (isMounted) {
+          if (localPlaylist.length === 0) setCurrentLyric("网络初始化失败");
+          setIsLoading(false);
+        }
       }
     };
 
     if (siteConfig.cloudMusicIds?.length > 0) fetchMusicData();
-    else setIsLoading(false);
+    else {
+      if (localPlaylist.length === 0) setCurrentLyric("请先添加音乐");
+      setIsLoading(false);
+    }
 
     return () => { isMounted = false; };
   }, []);

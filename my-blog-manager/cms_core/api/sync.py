@@ -9,13 +9,14 @@ CURRENT_API_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.abspath(os.path.join(CURRENT_API_DIR, "..", ".."))
 
 # 需要镜像覆盖的文件夹 (先清空目标，再全量复制)
-SYNC_DIRS = ["posts", "chatters", "moments"]
+SYNC_DIRS = ["posts", "chatters", "moments", "public/music"]
 # 需要精确覆盖的单文件
 SYNC_FILES = [
     "app/about/about.md",
     "data/albums.ts",
     "data/friends.ts",
     "data/projects.ts",
+    "data/bilibili_music.json",
     "siteConfig.ts"
 ]
 
@@ -71,6 +72,7 @@ async def execute_sync(request: Request):
             if os.path.exists(src_dir):
                 if os.path.exists(dst_dir):
                     shutil.rmtree(dst_dir)
+                os.makedirs(os.path.dirname(dst_dir), exist_ok=True)
                 shutil.copytree(src_dir, dst_dir)
 
         # 2. 同步单个文件 (直接覆盖或过滤)

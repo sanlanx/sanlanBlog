@@ -14,6 +14,7 @@ PYTHON_PACKAGES = {
     "markdown": "markdown",
     "markdownify": "markdownify",
     "httpx": "httpx",
+    "yt_dlp": "yt-dlp",
 }
 
 

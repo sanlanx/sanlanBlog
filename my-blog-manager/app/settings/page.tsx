@@ -31,6 +31,7 @@ function SettingsContent() {
     avatarUrl: siteConfig.avatarUrl || "",
     social: siteConfig.social || {},
     cloudMusicIds: [...(siteConfig.cloudMusicIds || [])],
+    bilibiliMusic: [],
     bgImages: [...(siteConfig.bgImages || [])],
     gitalkConfig: siteConfig.gitalkConfig || {
       clientID: '',
@@ -55,15 +56,22 @@ function SettingsContent() {
   const [queryLoading, setQueryLoading] = useState(false);
   const [queryResult, setQueryResult] = useState<any>(null);
   const [musicDetails, setMusicDetails] = useState<Record<string, any>>({});
+  const [bilibiliImportLoading, setBilibiliImportLoading] = useState(false);
+  const [musicApiBase, setMusicApiBase] = useState('');
 
   useEffect(() => {
     const fetchRealConfig = async () => {
       try {
         const configRes = await fetch(`/backend_config.json?t=${Date.now()}`);
         const configData = await configRes.json();
+        const apiBase = `http://127.0.0.1:${configData.api_port}`;
+        setMusicApiBase(apiBase);
 
-        const res = await fetch(`http://127.0.0.1:${configData.api_port}/api/config/get`, { cache: 'no-store' });
-        const data = await res.json();
+        const [res, bilibiliRes] = await Promise.all([
+          fetch(`${apiBase}/api/config/get`, { cache: 'no-store' }),
+          fetch(`${apiBase}/api/music/bilibili`, { cache: 'no-store' })
+        ]);
+        const [data, bilibiliData] = await Promise.all([res.json(), bilibiliRes.json()]);
 
         if (data.success && data.data) {
           console.log("✅ 成功从后端拉取到真实配置:", data.data);
@@ -76,11 +84,15 @@ function SettingsContent() {
             buildDate: data.data.buildDate || prev.buildDate,
             icpConfig: data.data.icpConfig || prev.icpConfig,
             footerBadges: data.data.footerBadges ? [...data.data.footerBadges] : prev.footerBadges,
+            bilibiliMusic: bilibiliData.success ? bilibiliData.songs : prev.bilibiliMusic,
             // 👇 🌟 合并后端发来的小猫配置
             geminiConfig: { ...(prev.geminiConfig || {}), ...(data.data.geminiConfig || {}) }
           }));
         } else {
           console.error("❌ 后端返回失败:", data.message);
+          if (bilibiliData.success) {
+            setFormData((prev: any) => ({ ...prev, bilibiliMusic: bilibiliData.songs }));
+          }
           showToast("读取后端配置失败，当前显示为本地静态数据", "warning");
         }
       } catch (error) {
@@ -169,6 +181,59 @@ function SettingsContent() {
     }
   };
 
+  const importBilibiliMusic = async (url: string, name: string) => {
+    if (!url.trim() || !name.trim()) {
+      showToast("请填写 Bilibili 链接和音频名称", "warning");
+      return false;
+    }
+
+    setBilibiliImportLoading(true);
+    try {
+      const configRes = await fetch(`/backend_config.json?t=${Date.now()}`);
+      const configData = await configRes.json();
+      const res = await fetch(`http://127.0.0.1:${configData.api_port}/api/music/bilibili/import`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url, name })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        showToast(data.detail || data.message || "Bilibili 音频导入失败", "error");
+        return false;
+      }
+
+      handleUpdate('bilibiliMusic', data.songs);
+      showToast(`《${data.song.name}》已保存到本地音乐库`, "success");
+      return true;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      showToast(`Bilibili 音频导入失败: ${message}`, "error");
+      return false;
+    } finally {
+      setBilibiliImportLoading(false);
+    }
+  };
+
+  const removeBilibiliMusic = async (musicId: string) => {
+    try {
+      const configRes = await fetch(`/backend_config.json?t=${Date.now()}`);
+      const configData = await configRes.json();
+      const res = await fetch(`http://127.0.0.1:${configData.api_port}/api/music/bilibili/${encodeURIComponent(musicId)}`, {
+        method: 'DELETE'
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        showToast(data.detail || data.message || "删除失败", "error");
+        return;
+      }
+      handleUpdate('bilibiliMusic', data.songs);
+      showToast("本地音频已删除", "success");
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      showToast(`删除失败: ${message}`, "error");
+    }
+  };
+
   const pushToQueue = (label: string, key?: string, value?: any) => {
     addOperation({
       id: Date.now().toString(),
@@ -228,7 +293,7 @@ function SettingsContent() {
               {activeTab === 'profile' && <ProfileSection key="profile" formData={formData} handleUpdate={handleUpdate} pushToQueue={pushToQueue} />}
               {activeTab === 'display' && <DisplaySection key="display" />}
               {activeTab === 'background' && <BackgroundSection key="background" formData={formData} handleUpdate={handleUpdate} pushToQueue={pushToQueue} />}
-              {activeTab === 'music' && <MusicSection key="music" formData={formData} handleUpdate={handleUpdate} pushToQueue={pushToQueue} musicDetails={musicDetails} queryMusic={queryMusic} queryLoading={queryLoading} queryResult={queryResult} confirmAddMusic={confirmAddMusic} removeSong={removeSong} />}
+              {activeTab === 'music' && <MusicSection key="music" formData={formData} handleUpdate={handleUpdate} pushToQueue={pushToQueue} musicDetails={musicDetails} queryMusic={queryMusic} queryLoading={queryLoading} queryResult={queryResult} confirmAddMusic={confirmAddMusic} removeSong={removeSong} importBilibiliMusic={importBilibiliMusic} bilibiliImportLoading={bilibiliImportLoading} removeBilibiliMusic={removeBilibiliMusic} musicApiBase={musicApiBase} />}
               {activeTab === 'gallery' && <GallerySection key="gallery" formData={formData} handleUpdate={handleUpdate} pushToQueue={pushToQueue} />}
               {activeTab === 'footer' && <FooterSection key="footer" formData={formData} handleUpdate={handleUpdate} pushToQueue={pushToQueue} />}
               {activeTab === 'danmaku' && <DanmakuSection key="danmaku" formData={formData} handleUpdate={handleUpdate} pushToQueue={pushToQueue} />}
