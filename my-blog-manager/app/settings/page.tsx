@@ -31,6 +31,8 @@ function SettingsContent() {
     avatarUrl: siteConfig.avatarUrl || "",
     social: siteConfig.social || {},
     cloudMusicIds: [...(siteConfig.cloudMusicIds || [])],
+    musicAutoPlay: siteConfig.musicAutoPlay ?? false,
+    defaultMusicId: siteConfig.defaultMusicId || "",
     bilibiliMusic: [],
     bgImages: [...(siteConfig.bgImages || [])],
     gitalkConfig: siteConfig.gitalkConfig || {
@@ -57,7 +59,6 @@ function SettingsContent() {
   const [queryResult, setQueryResult] = useState<any>(null);
   const [musicDetails, setMusicDetails] = useState<Record<string, any>>({});
   const [bilibiliImportLoading, setBilibiliImportLoading] = useState(false);
-  const [musicApiBase, setMusicApiBase] = useState('');
 
   useEffect(() => {
     const fetchRealConfig = async () => {
@@ -65,7 +66,6 @@ function SettingsContent() {
         const configRes = await fetch(`/backend_config.json?t=${Date.now()}`);
         const configData = await configRes.json();
         const apiBase = `http://127.0.0.1:${configData.api_port}`;
-        setMusicApiBase(apiBase);
 
         const [res, bilibiliRes] = await Promise.all([
           fetch(`${apiBase}/api/config/get`, { cache: 'no-store' }),
@@ -160,8 +160,12 @@ function SettingsContent() {
 
   const removeSong = (index: number) => {
     const newList = [...formData.cloudMusicIds];
+    const removedId = String(newList[index]);
     newList.splice(index, 1);
     handleUpdate('cloudMusicIds', newList);
+    if (String(formData.defaultMusicId || '') === removedId) {
+      handleUpdate('defaultMusicId', '');
+    }
     showToast("已移除一首歌曲", "success");
   };
 
@@ -227,6 +231,9 @@ function SettingsContent() {
         return;
       }
       handleUpdate('bilibiliMusic', data.songs);
+      if (String(formData.defaultMusicId || '') === musicId) {
+        handleUpdate('defaultMusicId', '');
+      }
       showToast("本地音频已删除", "success");
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -293,7 +300,7 @@ function SettingsContent() {
               {activeTab === 'profile' && <ProfileSection key="profile" formData={formData} handleUpdate={handleUpdate} pushToQueue={pushToQueue} />}
               {activeTab === 'display' && <DisplaySection key="display" />}
               {activeTab === 'background' && <BackgroundSection key="background" formData={formData} handleUpdate={handleUpdate} pushToQueue={pushToQueue} />}
-              {activeTab === 'music' && <MusicSection key="music" formData={formData} handleUpdate={handleUpdate} pushToQueue={pushToQueue} musicDetails={musicDetails} queryMusic={queryMusic} queryLoading={queryLoading} queryResult={queryResult} confirmAddMusic={confirmAddMusic} removeSong={removeSong} importBilibiliMusic={importBilibiliMusic} bilibiliImportLoading={bilibiliImportLoading} removeBilibiliMusic={removeBilibiliMusic} musicApiBase={musicApiBase} />}
+              {activeTab === 'music' && <MusicSection key="music" formData={formData} handleUpdate={handleUpdate} pushToQueue={pushToQueue} musicDetails={musicDetails} queryMusic={queryMusic} queryLoading={queryLoading} queryResult={queryResult} confirmAddMusic={confirmAddMusic} removeSong={removeSong} importBilibiliMusic={importBilibiliMusic} bilibiliImportLoading={bilibiliImportLoading} removeBilibiliMusic={removeBilibiliMusic} />}
               {activeTab === 'gallery' && <GallerySection key="gallery" formData={formData} handleUpdate={handleUpdate} pushToQueue={pushToQueue} />}
               {activeTab === 'footer' && <FooterSection key="footer" formData={formData} handleUpdate={handleUpdate} pushToQueue={pushToQueue} />}
               {activeTab === 'danmaku' && <DanmakuSection key="danmaku" formData={formData} handleUpdate={handleUpdate} pushToQueue={pushToQueue} />}

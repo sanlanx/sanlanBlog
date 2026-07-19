@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useState, useRef, useEffect, ReactNode } from 'react';
+import { createContext, useContext, useState, useRef, useEffect, useCallback, ReactNode } from 'react';
 import { siteConfig } from '../siteConfig';
 import bilibiliMusic from '../data/bilibili_music.json';
 
@@ -84,7 +84,7 @@ interface MusicContextType {
 const MusicContext = createContext<MusicContextType | null>(null);
 
 export function MusicProvider({ children }: { children: ReactNode }) {
-  const [playlist, setPlaylist] = useState<any[]>(localPlaylist);
+  const [playlist, setPlaylist] = useState<any[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -100,9 +100,50 @@ export function MusicProvider({ children }: { children: ReactNode }) {
   const [playMode, setPlayMode] = useState<PlayMode>('loop');
 
   const audioRef = useRef<HTMLAudioElement>(null);
+  const autoPlayPendingRef = useRef(Boolean(siteConfig.musicAutoPlay));
+
+  const attemptConfiguredAutoPlay = useCallback(() => {
+    const audio = audioRef.current;
+    if (!autoPlayPendingRef.current || !audio) return;
+
+    audio.play()
+      .then(() => {
+        autoPlayPendingRef.current = false;
+        setIsPlaying(true);
+      })
+      .catch(() => setIsPlaying(false));
+  }, []);
 
   useEffect(() => {
     let isMounted = true;
+
+    const initializePlaylist = (songs: any[], emptyMessage: string) => {
+      if (!isMounted) return;
+
+      setPlaylist(songs);
+      if (songs.length > 0) {
+        const configuredId = String(siteConfig.defaultMusicId || '');
+        const configuredIndex = configuredId
+          ? songs.findIndex((song) => String(song.id) === configuredId)
+          : -1;
+        const initialIndex = configuredIndex >= 0
+          ? configuredIndex
+          : Math.floor(Math.random() * songs.length);
+
+        setCurrentIndex(initialIndex);
+        autoPlayPendingRef.current = Boolean(siteConfig.musicAutoPlay);
+        setIsPlaying(Boolean(siteConfig.musicAutoPlay));
+      } else {
+        setIsPlaying(false);
+        setCurrentLyric(emptyMessage);
+      }
+      setIsLoading(false);
+      document.documentElement.dataset.musicReady = songs.length > 0 ? 'ready' : 'empty';
+      window.dispatchEvent(new CustomEvent('music-ready', {
+        detail: { hasMusic: songs.length > 0 }
+      }));
+    };
+
     const fetchMusicData = async () => {
       try {
         const res = await fetch(`/api/music?ids=${siteConfig.cloudMusicIds.join(',')}`);
@@ -120,28 +161,30 @@ export function MusicProvider({ children }: { children: ReactNode }) {
             lyrics: song.lrc ? parseLrc(song.lrc) : []
           }));
 
-        if (isMounted) {
-          const mergedPlaylist = [...cloudPlaylist, ...localPlaylist];
-          setPlaylist(mergedPlaylist);
-          if (mergedPlaylist.length === 0) setCurrentLyric("云端链路受阻");
-          setIsLoading(false);
-        }
+        initializePlaylist([...cloudPlaylist, ...localPlaylist], "云端链路受阻");
       } catch (error) {
-        if (isMounted) {
-          if (localPlaylist.length === 0) setCurrentLyric("网络初始化失败");
-          setIsLoading(false);
-        }
+        initializePlaylist(localPlaylist, "网络初始化失败");
       }
     };
 
     if (siteConfig.cloudMusicIds?.length > 0) fetchMusicData();
-    else {
-      if (localPlaylist.length === 0) setCurrentLyric("请先添加音乐");
-      setIsLoading(false);
-    }
+    else initializePlaylist(localPlaylist, "请先添加音乐");
 
     return () => { isMounted = false; };
   }, []);
+
+  useEffect(() => {
+    if (!siteConfig.musicAutoPlay) return;
+
+    const resumeAfterUserActivation = () => attemptConfiguredAutoPlay();
+    window.addEventListener('pointerdown', resumeAfterUserActivation, true);
+    window.addEventListener('keydown', resumeAfterUserActivation, true);
+
+    return () => {
+      window.removeEventListener('pointerdown', resumeAfterUserActivation, true);
+      window.removeEventListener('keydown', resumeAfterUserActivation, true);
+    };
+  }, [attemptConfiguredAutoPlay]);
 
   useEffect(() => {
     if (playlist.length === 0) return;
@@ -172,10 +215,7 @@ export function MusicProvider({ children }: { children: ReactNode }) {
     }
 
     if (isPlaying && audioRef.current) {
-      const playPromise = audioRef.current.play();
-      if (playPromise !== undefined) {
-        playPromise.catch(() => setIsPlaying(false));
-      }
+      attemptConfiguredAutoPlay();
     }
     return () => { isMounted = false; };
   }, [currentIndex, playlist.length]); // 移除 playlist 依赖防止无限循环，只依赖长度
@@ -189,7 +229,10 @@ export function MusicProvider({ children }: { children: ReactNode }) {
 
   const togglePlay = () => {
     if (audioRef.current) {
-      if (isPlaying) audioRef.current.pause();
+      if (isPlaying) {
+        autoPlayPendingRef.current = false;
+        audioRef.current.pause();
+      }
       else audioRef.current.play().catch(() => setIsPlaying(false));
       setIsPlaying(!isPlaying);
     }
@@ -281,6 +324,19 @@ export function MusicProvider({ children }: { children: ReactNode }) {
         <audio
           ref={audioRef}
           src={currentSong.src}
+          autoPlay={isPlaying}
+          preload="auto"
+          onCanPlay={attemptConfiguredAutoPlay}
+          onPlay={() => {
+            autoPlayPendingRef.current = false;
+            document.documentElement.dataset.musicPlaying = 'true';
+            window.dispatchEvent(new Event('music-autoplay-started'));
+            setIsPlaying(true);
+          }}
+          onPause={() => {
+            delete document.documentElement.dataset.musicPlaying;
+            setIsPlaying(false);
+          }}
           onTimeUpdate={handleTimeUpdate}
           onEnded={handleEnded} // 使用我们重写的结束处理
           onLoadedMetadata={handleTimeUpdate}

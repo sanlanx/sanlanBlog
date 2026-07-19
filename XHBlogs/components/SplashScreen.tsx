@@ -1,38 +1,62 @@
 "use client";
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { LoaderCircle, Play } from 'lucide-react';
 import { siteConfig } from '../siteConfig';
+
+type MusicStatus = 'loading' | 'ready' | 'empty';
 
 export default function SplashScreen() {
   const [show, setShow] = useState(false);
   const [isMounted, setIsMounted] = useState(false);
+  const [musicStatus, setMusicStatus] = useState<MusicStatus>('loading');
+
+  const exitSplash = useCallback(() => {
+    setShow(false);
+    sessionStorage.setItem('hasSeenSplash', 'true');
+
+    setTimeout(() => {
+      document.documentElement.classList.add('splash-seen');
+    }, 500);
+  }, []);
 
   useEffect(() => {
     setIsMounted(true);
     const hasSeenSplash = sessionStorage.getItem('hasSeenSplash') === 'true';
 
+    if (siteConfig.musicAutoPlay) {
+      setShow(true);
+
+      const syncMusicStatus = () => {
+        const status = document.documentElement.dataset.musicReady;
+        setMusicStatus(status === 'ready' ? 'ready' : status === 'empty' ? 'empty' : 'loading');
+      };
+      const handleMusicReady = (event: Event) => {
+        const detail = (event as CustomEvent<{ hasMusic: boolean }>).detail;
+        setMusicStatus(detail?.hasMusic ? 'ready' : 'empty');
+      };
+
+      syncMusicStatus();
+      window.addEventListener('music-ready', handleMusicReady);
+      window.addEventListener('music-autoplay-started', exitSplash);
+
+      if (document.documentElement.dataset.musicPlaying === 'true') exitSplash();
+
+      return () => {
+        window.removeEventListener('music-ready', handleMusicReady);
+        window.removeEventListener('music-autoplay-started', exitSplash);
+      };
+    }
+
     if (!hasSeenSplash) {
       setShow(true);
-      const timer = setTimeout(() => {
-        exitSplash();
-      }, 2200);
+      const timer = setTimeout(exitSplash, 2200);
       return () => clearTimeout(timer);
-    } else {
-      // 容错处理：确保直接访问时类名存在
-      document.documentElement.classList.add('splash-seen');
     }
-  }, []);
 
-  const exitSplash = () => {
-    setShow(false);
-    sessionStorage.setItem('hasSeenSplash', 'true');
-
-    // 【核心解封】：动画快结束时，给 html 加上类名，CSS 会自动把内容显示出来
-    setTimeout(() => {
-      document.documentElement.classList.add('splash-seen');
-    }, 500);
-  };
+    document.documentElement.classList.add('splash-seen');
+  }, [exitSplash]);
 
   if (!isMounted) return null;
 
@@ -46,7 +70,6 @@ export default function SplashScreen() {
           className="fixed inset-0 z-[100000] flex flex-col items-center justify-center bg-white dark:bg-slate-950"
         >
           <div className="relative z-10 flex flex-col items-center">
-            {/* 头像光环 */}
             <div className="relative w-24 h-24 mb-8">
               <motion.div
                 animate={{ rotate: 360 }}
@@ -71,6 +94,18 @@ export default function SplashScreen() {
                 className="absolute top-0 left-0 h-full bg-indigo-500 shadow-[0_0_12px_rgba(99,102,241,0.8)]"
               />
             </div>
+
+            {siteConfig.musicAutoPlay && (
+              <button
+                type="button"
+                onClick={exitSplash}
+                disabled={musicStatus === 'loading'}
+                className="mt-8 h-10 min-w-36 px-5 inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-500 text-white text-xs font-black shadow-lg shadow-indigo-500/25 transition-colors hover:bg-indigo-600 disabled:cursor-wait disabled:opacity-60"
+              >
+                {musicStatus === 'loading' ? <LoaderCircle size={15} className="animate-spin" /> : <Play size={15} fill="currentColor" />}
+                {musicStatus === 'loading' ? '加载音乐中...' : '进入博客'}
+              </button>
+            )}
           </div>
         </motion.div>
       )}

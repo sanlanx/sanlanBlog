@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Download, Link2, LoaderCircle, Music2, Trash2 } from 'lucide-react';
+import { Download, Link2, LoaderCircle, Music2, Power } from 'lucide-react';
 
 type BilibiliSong = {
   id: string;
@@ -10,7 +10,7 @@ type BilibiliSong = {
   url: string;
 };
 
-export default function MusicSection({ formData, handleUpdate, pushToQueue, musicDetails, queryMusic, queryLoading, queryResult, confirmAddMusic, removeSong, importBilibiliMusic, bilibiliImportLoading, removeBilibiliMusic, musicApiBase }: any) {
+export default function MusicSection({ formData, handleUpdate, pushToQueue, musicDetails, queryMusic, queryLoading, queryResult, confirmAddMusic, removeSong, importBilibiliMusic, bilibiliImportLoading, removeBilibiliMusic }: any) {
   const [bilibiliUrl, setBilibiliUrl] = useState('');
   const [bilibiliName, setBilibiliName] = useState('');
 
@@ -59,26 +59,22 @@ export default function MusicSection({ formData, handleUpdate, pushToQueue, musi
 
           <div className="pt-6 mt-6 border-t border-slate-200/70 dark:border-slate-700/70">
             <p className="text-[10px] font-black text-slate-400 uppercase ml-1 mb-4">Bilibili 本地音频 ({formData.bilibiliMusic?.length || 0})</p>
-            <div className="max-h-[320px] overflow-y-auto pr-2 space-y-3 custom-scrollbar">
+            <div className="max-h-[400px] overflow-y-auto pr-2 space-y-2 custom-scrollbar">
               {(formData.bilibiliMusic || []).map((song: BilibiliSong) => (
-                <div key={song.id} className="p-3 bg-white/40 dark:bg-slate-800/40 rounded-2xl border border-white/20 group">
-                  <div className="flex items-center gap-3">
+                <div key={song.id} className="flex justify-between items-center p-3 bg-white/40 dark:bg-slate-800/40 rounded-2xl border border-white/20 group">
+                  <div className="flex min-w-0 items-center gap-3">
                     {song.cover ? (
                       <img src={song.cover} alt="cover" className="w-10 h-10 rounded-lg object-cover shadow-sm" referrerPolicy="no-referrer" />
                     ) : (
-                      <div className="w-10 h-10 rounded-lg bg-slate-200 dark:bg-slate-700 flex items-center justify-center">
-                        <Music2 size={18} className="text-slate-500" />
-                      </div>
+                      <div className="w-10 h-10 rounded-lg bg-slate-200 dark:bg-slate-700 animate-pulse flex items-center justify-center text-xs">💿</div>
                     )}
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-bold text-slate-800 dark:text-white truncate">{song.name}</p>
-                      <p className="text-[10px] text-slate-500 truncate">{song.artist || 'Bilibili'} · 歌词：无</p>
+                    <div className="flex min-w-0 flex-col">
+                      <span className="text-sm font-bold text-slate-800 dark:text-white truncate">{song.name}</span>
+                      <span className="text-[10px] text-slate-500 font-medium truncate">{song.artist || 'Bilibili'}</span>
+                      <span className="text-[10px] font-mono text-pink-500 mt-0.5 truncate">#{song.id}</span>
                     </div>
-                    <button onClick={() => removeBilibiliMusic(song.id)} title="删除本地音频" aria-label={`删除 ${song.name}`} className="w-8 h-8 shrink-0 rounded-lg bg-red-500/10 text-red-500 opacity-70 group-hover:opacity-100 transition-all hover:bg-red-500 hover:text-white flex items-center justify-center">
-                      <Trash2 size={15} />
-                    </button>
                   </div>
-                  <audio controls preload="none" src={musicApiBase ? `${musicApiBase}/api/music/bilibili/${encodeURIComponent(song.id)}/audio` : song.url} className="w-full h-8 mt-3" />
+                  <button onClick={() => removeBilibiliMusic(song.id)} title="删除本地音频" aria-label={`删除 ${song.name}`} className="w-8 h-8 shrink-0 rounded-lg bg-red-500/10 text-red-500 opacity-0 group-hover:opacity-100 transition-all hover:bg-red-500 hover:text-white flex items-center justify-center">✕</button>
                 </div>
               ))}
               {(!formData.bilibiliMusic || formData.bilibiliMusic.length === 0) && (
@@ -88,7 +84,52 @@ export default function MusicSection({ formData, handleUpdate, pushToQueue, musi
           </div>
         </div>
 
-        <div className="bg-slate-100/50 dark:bg-slate-800/50 rounded-3xl p-6 space-y-6">
+        <div className="min-w-0 bg-slate-100/50 dark:bg-slate-800/50 rounded-3xl p-6 space-y-6">
+          <div className="space-y-4">
+            <p className="text-[10px] font-black text-slate-400 uppercase">打开博客时</p>
+            <div className="flex items-center justify-between gap-4">
+              <div className="flex min-w-0 items-center gap-3">
+                <Power size={17} className="shrink-0 text-indigo-500" />
+                <span className="text-sm font-bold text-slate-700 dark:text-slate-200">自动播放音乐</span>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={Boolean(formData.musicAutoPlay)}
+                onClick={() => handleUpdate('musicAutoPlay', !formData.musicAutoPlay)}
+                className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${formData.musicAutoPlay ? 'bg-indigo-500' : 'bg-slate-300 dark:bg-slate-600'}`}
+              >
+                <span className={`absolute left-1 top-1 h-4 w-4 rounded-full bg-white shadow-sm transition-transform ${formData.musicAutoPlay ? 'translate-x-5' : 'translate-x-0'}`} />
+              </button>
+            </div>
+            <label className="block space-y-2">
+              <span className="text-xs font-bold text-slate-500 dark:text-slate-400">选择默认首播歌曲</span>
+              <select
+                value={formData.defaultMusicId || ''}
+                onChange={e => handleUpdate('defaultMusicId', e.target.value)}
+                className="w-full min-w-0 appearance-none bg-white dark:bg-slate-900 border-none rounded-2xl px-4 py-3 text-sm outline-none shadow-sm"
+              >
+                <option value="">随机</option>
+                {formData.cloudMusicIds?.length > 0 && (
+                  <optgroup label="网易云音乐">
+                    {formData.cloudMusicIds.map((id: string) => (
+                      <option key={id} value={String(id)}>{musicDetails[id]?.name || `网易云 #${id}`}</option>
+                    ))}
+                  </optgroup>
+                )}
+                {formData.bilibiliMusic?.length > 0 && (
+                  <optgroup label="Bilibili 本地音频">
+                    {formData.bilibiliMusic.map((song: BilibiliSong) => (
+                      <option key={song.id} value={song.id}>{song.name}</option>
+                    ))}
+                  </optgroup>
+                )}
+              </select>
+            </label>
+          </div>
+
+          <div className="border-t border-slate-200/70 dark:border-slate-700/70" />
+
           <div className="space-y-4">
             <p className="text-[10px] font-black text-slate-400 uppercase">从 Bilibili 导入音频</p>
             <div className="relative">
@@ -107,12 +148,14 @@ export default function MusicSection({ formData, handleUpdate, pushToQueue, musi
 
           <div className="border-t border-slate-200/70 dark:border-slate-700/70" />
 
-          <p className="text-[10px] font-black text-slate-400 uppercase">校验并添加新 ID</p>
-          <div className="flex gap-2">
-            <input type="text" placeholder="输入歌曲 ID" value={formData.newMusicId} onChange={e => handleUpdate('newMusicId', e.target.value)} className="flex-1 bg-white dark:bg-slate-900 border-none rounded-2xl px-4 py-3 text-sm outline-none shadow-sm" />
-            <button onClick={queryMusic} disabled={queryLoading} className="px-6 py-3 bg-pink-500 text-white rounded-2xl text-xs font-black shadow-lg shadow-pink-500/20 disabled:opacity-50">
-              {queryLoading ? "请求中..." : "真实查询"}
-            </button>
+          <div className="space-y-3 min-w-0">
+            <p className="text-[10px] font-black text-slate-400 uppercase">校验并添加新 ID</p>
+            <div className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+              <input type="text" inputMode="numeric" placeholder="输入网易云歌曲 ID" value={formData.newMusicId || ''} onChange={e => handleUpdate('newMusicId', e.target.value)} className="w-full min-w-0 bg-white dark:bg-slate-900 border-none rounded-2xl px-4 py-3 text-sm outline-none shadow-sm" />
+              <button onClick={queryMusic} disabled={queryLoading} className="w-auto shrink-0 px-4 py-3 bg-pink-500 text-white rounded-2xl text-xs font-black whitespace-nowrap shadow-lg shadow-pink-500/20 disabled:opacity-50">
+                {queryLoading ? "请求中..." : "真实查询"}
+              </button>
+            </div>
           </div>
 
           <AnimatePresence>
@@ -132,7 +175,7 @@ export default function MusicSection({ formData, handleUpdate, pushToQueue, musi
 
           {/* 【核心修复】：加上了真正的更新 key (cloudMusicIds) 和新数组 */}
           <button
-            onClick={() => pushToQueue('网易云歌单', 'cloudMusicIds', formData.cloudMusicIds)}
+            onClick={() => pushToQueue('音乐播放设置')}
             className="w-full py-4 bg-indigo-500 text-white rounded-2xl text-sm font-black shadow-xl mt-4 active:scale-95 transition-all"
           >
             暂存音乐修改
