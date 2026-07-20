@@ -103,7 +103,7 @@ export default function SplashScreen() {
                 className="mt-8 h-10 min-w-36 px-5 inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-500 text-white text-xs font-black shadow-lg shadow-indigo-500/25 transition-colors hover:bg-indigo-600 disabled:cursor-wait disabled:opacity-60"
               >
                 {musicStatus === 'loading' ? <LoaderCircle size={15} className="animate-spin" /> : <Play size={15} fill="currentColor" />}
-                {musicStatus === 'loading' ? '加载音乐中...' : '进入博客'}
+                {musicStatus === 'loading' ? '加载中...' : '进入博客'}
               </button>
             )}
           </div>

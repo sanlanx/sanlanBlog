@@ -52,7 +52,7 @@ export const siteConfig = {
   picBedToken: "", // 留空，等你能在后台填入并覆写
 
   // 👇 【新增】：全局背景弹幕配置
-  danmakuList: ["在干嘛呢？", "有笨蛋嘛？", "MD 模拟什么时候才能出图啊", "BUG 修复进度 99%", "写算法中", "睡大觉中", "到底在干嘛？"],
+  danmakuList: ["在干嘛呢？", "有笨蛋嘛？", "BUG 修复进度 99%", "写算法中", "睡大觉中", "到底在干嘛？"],
   gitalkConfig: {
     clientID: "Ov23liiobd816DRxDDBX",
     clientSecret: "f8523717871a856d4a675e759feee77b48b243ef",
